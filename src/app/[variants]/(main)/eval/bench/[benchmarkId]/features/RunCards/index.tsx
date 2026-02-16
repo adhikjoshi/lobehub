@@ -42,8 +42,8 @@ const RunCards = memo<RunCardsProps>(({ datasetId, onCreateRun, benchmarkId }) =
               benchmarkId={benchmarkId}
               id={run.id}
               key={run.id}
-              metrics={run.metrics}
-              name={run.name}
+              metrics={run.metrics ?? undefined}
+              name={run.name ?? undefined}
               status={run.status}
             />
           ))}

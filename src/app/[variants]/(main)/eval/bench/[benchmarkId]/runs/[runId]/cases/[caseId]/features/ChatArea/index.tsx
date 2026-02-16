@@ -21,13 +21,15 @@ const ChatArea = memo<ChatAreaProps>(({ agentId, topicId }) => {
   );
 
   return (
-    <Flexbox flex={1} style={{ overflow: 'hidden' }} onContextMenu={(e) => e.preventDefault()}>
-      <ConversationProvider context={{ agentId, topicId }}>
-        <Flexbox flex={1} style={{ height: '100%', position: 'relative' }}>
-          <ChatList disableActionsBar itemContent={itemContent} />
-        </Flexbox>
-      </ConversationProvider>
-    </Flexbox>
+    <ConversationProvider context={{ agentId, topicId }}>
+      <Flexbox
+        flex={1}
+        style={{ overflowX: 'hidden', overflowY: 'auto', position: 'relative' }}
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        <ChatList disableActionsBar itemContent={itemContent} />
+      </Flexbox>
+    </ConversationProvider>
   );
 });
 

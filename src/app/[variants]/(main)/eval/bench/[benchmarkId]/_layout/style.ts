@@ -3,7 +3,7 @@ import { createStaticStyles } from 'antd-style';
 export const styles = createStaticStyles(({ css, cssVar }) => ({
   mainContainer: css`
     position: relative;
-    overflow: hidden;
+    overflow: auto;
     background: ${cssVar.colorBgContainer};
   `,
 }));

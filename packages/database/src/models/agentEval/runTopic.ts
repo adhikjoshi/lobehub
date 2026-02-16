@@ -1,14 +1,14 @@
 import { and, asc, desc, eq } from 'drizzle-orm';
 
 import {
-  type AgentEvalRunTopicItem,
-  type NewAgentEvalRunTopic,
-  agentEvalRunTopics,
   agentEvalRuns,
+  type AgentEvalRunTopicItem,
+  agentEvalRunTopics,
   agentEvalTestCases,
+  type NewAgentEvalRunTopic,
   topics,
 } from '../../schemas';
-import { LobeChatDatabase } from '../../type';
+import { type LobeChatDatabase } from '../../type';
 
 export class AgentEvalRunTopicModel {
   private userId: string;
@@ -47,7 +47,7 @@ export class AgentEvalRunTopicModel {
       .leftJoin(agentEvalTestCases, eq(agentEvalRunTopics.testCaseId, agentEvalTestCases.id))
       .leftJoin(topics, eq(agentEvalRunTopics.topicId, topics.id))
       .where(eq(agentEvalRunTopics.runId, runId))
-      .orderBy(asc(agentEvalRunTopics.createdAt));
+      .orderBy(asc(agentEvalTestCases.sortOrder));
 
     return rows;
   };
@@ -104,10 +104,7 @@ export class AgentEvalRunTopicModel {
       .leftJoin(agentEvalTestCases, eq(agentEvalRunTopics.testCaseId, agentEvalTestCases.id))
       .leftJoin(topics, eq(agentEvalRunTopics.topicId, topics.id))
       .where(
-        and(
-          eq(agentEvalRunTopics.runId, runId),
-          eq(agentEvalRunTopics.testCaseId, testCaseId),
-        ),
+        and(eq(agentEvalRunTopics.runId, runId), eq(agentEvalRunTopics.testCaseId, testCaseId)),
       )
       .limit(1);
 
@@ -125,9 +122,7 @@ export class AgentEvalRunTopicModel {
     const [result] = await this.db
       .update(agentEvalRunTopics)
       .set(value)
-      .where(
-        and(eq(agentEvalRunTopics.runId, runId), eq(agentEvalRunTopics.topicId, topicId)),
-      )
+      .where(and(eq(agentEvalRunTopics.runId, runId), eq(agentEvalRunTopics.topicId, topicId)))
       .returning();
     return result;
   };

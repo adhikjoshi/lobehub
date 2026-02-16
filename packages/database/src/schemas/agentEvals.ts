@@ -157,7 +157,7 @@ export const agentEvalTestCases = pgTable(
 
     metadata: jsonb('metadata').$type<EvalTestCaseMetadata>(),
 
-    sortOrder: integer('sort_order').default(0),
+    sortOrder: integer('sort_order'),
 
     ...timestamps,
   },

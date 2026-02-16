@@ -59,7 +59,7 @@ const RunDetail = memo(() => {
 
       {isFinished && (
         <>
-          <StatsCards metrics={runDetail.metrics} />
+          <StatsCards metrics={runDetail.metrics ?? undefined} />
 
           {/* Charts */}
           <Card
@@ -75,8 +75,8 @@ const RunDetail = memo(() => {
           >
             {hasMetrics ? (
               <StatusDonut
-                failedCases={runDetail.metrics.failedCases}
-                passedCases={runDetail.metrics.passedCases}
+                failedCases={runDetail.metrics!.failedCases}
+                passedCases={runDetail.metrics!.passedCases}
               />
             ) : (
               <Empty description={t('run.detail.noChartData')} icon={BarChartBig} />

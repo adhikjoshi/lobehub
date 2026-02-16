@@ -38,11 +38,10 @@ const RunHeader = memo<RunHeaderProps>(({ run, benchmarkId, hideStart }) => {
   const agentModel = snapshot?.model || run.targetAgent?.model;
   const agentProvider = snapshot?.provider || run.targetAgent?.provider;
 
+  const { metrics } = run;
   const progress =
-    run.metrics?.totalCases > 0
-      ? Math.round(
-          ((run.metrics.passedCases + run.metrics.failedCases) / run.metrics.totalCases) * 100,
-        )
+    metrics && metrics.totalCases > 0
+      ? Math.round(((metrics.passedCases + metrics.failedCases) / metrics.totalCases) * 100)
       : 0;
 
   const handleAbort = async () => {
@@ -79,9 +78,10 @@ const RunHeader = memo<RunHeaderProps>(({ run, benchmarkId, hideStart }) => {
     }
   };
 
-  const formatDate = (iso?: string) => {
-    if (!iso) return '';
-    return new Date(iso).toLocaleString();
+  const formatDate = (date?: Date | string) => {
+    if (!date) return '';
+    const d = date instanceof Date ? date : new Date(date);
+    return d.toLocaleString();
   };
 
   return (
@@ -205,7 +205,7 @@ const RunHeader = memo<RunHeaderProps>(({ run, benchmarkId, hideStart }) => {
         </Flexbox>
 
         {/* Progress bar */}
-        {run.metrics?.totalCases > 0 && (
+        {metrics && metrics.totalCases > 0 && (
           <div style={{ marginBottom: 16 }}>
             <Flexbox
               horizontal
@@ -214,8 +214,8 @@ const RunHeader = memo<RunHeaderProps>(({ run, benchmarkId, hideStart }) => {
               style={{ color: 'var(--ant-color-text-tertiary)', fontSize: 12, marginBottom: 6 }}
             >
               <span>
-                {t('run.detail.progress')}: {run.metrics.passedCases + run.metrics.failedCases}/
-                {run.metrics.totalCases} {t('run.detail.progressCases')}
+                {t('run.detail.progress')}: {metrics.passedCases + metrics.failedCases}/
+                {metrics.totalCases} {t('run.detail.progressCases')}
               </span>
               <span>{progress}%</span>
             </Flexbox>
@@ -276,9 +276,9 @@ const RunHeader = memo<RunHeaderProps>(({ run, benchmarkId, hideStart }) => {
             <span style={{ color: 'var(--ant-color-text-secondary)' }}>
               {t('run.detail.dataset')}: {run.dataset?.name || '-'}
             </span>
-            {run.config?.concurrency && (
+            {run.config?.maxConcurrency && (
               <span style={{ color: 'var(--ant-color-text-secondary)' }}>
-                {t('run.config.concurrency')}: {run.config.concurrency}
+                {t('run.config.concurrency')}: {run.config.maxConcurrency}
               </span>
             )}
           </div>
