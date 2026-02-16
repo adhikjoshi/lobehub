@@ -83,7 +83,7 @@ const DatasetEditModal = memo<DatasetEditModalProps>(({ open, onCancel, dataset,
             id: dataset.id,
             name: values.name.trim(),
             description: values.description?.trim() || undefined,
-            evalConfig: values.evalConfig?.prompt ? values.evalConfig : null,
+            evalConfig: values.evalConfig?.judgePrompt ? values.evalConfig : null,
             evalMode: values.evalMode || null,
             metadata: {
               ...dataset.metadata,
@@ -136,7 +136,7 @@ const DatasetEditModal = memo<DatasetEditModalProps>(({ open, onCancel, dataset,
         </Form.Item>
 
         {evalModeValue === 'llm-rubric' && (
-          <Form.Item label={t('evalMode.prompt.label')} name={['evalConfig', 'prompt']}>
+          <Form.Item label={t('evalMode.prompt.label')} name={['evalConfig', 'judgePrompt']}>
             <TextArea placeholder={t('evalMode.prompt.placeholder')} rows={3} />
           </Form.Item>
         )}

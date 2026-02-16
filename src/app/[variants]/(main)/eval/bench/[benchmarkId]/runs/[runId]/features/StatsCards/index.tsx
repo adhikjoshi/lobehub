@@ -2,7 +2,7 @@
 
 import { Flexbox, Icon } from '@lobehub/ui';
 import { Card } from 'antd';
-import { Activity, CheckCircle2, Clock, DollarSign } from 'lucide-react';
+import { CheckCircle2, Clock, DollarSign } from 'lucide-react';
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -18,6 +18,17 @@ interface StatsCardsProps {
   };
 }
 
+const formatDuration = (ms: number): string => {
+  const totalSeconds = Math.floor(ms / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  if (hours > 0) return `${hours}h ${minutes}m ${seconds}s`;
+  if (minutes > 0) return `${minutes}m ${seconds}s`;
+  return `${seconds}s`;
+};
+
 const StatsCards = memo<StatsCardsProps>(({ metrics }) => {
   const { t } = useTranslation('eval');
 
@@ -29,24 +40,20 @@ const StatsCards = memo<StatsCardsProps>(({ metrics }) => {
       bgColor: 'var(--ant-color-success-bg)',
       color: 'var(--ant-color-success)',
       icon: CheckCircle2,
-      label: t('run.metrics.passRate'),
+      label: 'pass@1',
       subtitle: completedCount > 0 ? `${passedCount} / ${completedCount}` : undefined,
       value: metrics?.passRate !== undefined ? `${Math.round(metrics.passRate * 100)}%` : '-',
-    },
-    {
-      bgColor: 'var(--ant-color-primary-bg)',
-      color: 'var(--ant-color-primary)',
-      icon: Activity,
-      label: t('run.metrics.avgScore'),
-      value: metrics?.averageScore !== undefined ? metrics.averageScore.toFixed(2) : '-',
     },
     {
       bgColor: 'var(--ant-color-warning-bg)',
       color: 'var(--ant-color-warning)',
       icon: Clock,
       label: t('run.metrics.duration'),
-      subtitle: metrics?.duration !== undefined ? `${metrics.duration}ms total` : undefined,
-      value: metrics?.duration !== undefined ? `${(metrics.duration / 1000).toFixed(1)}s` : '-',
+      subtitle:
+        metrics?.duration !== undefined
+          ? `${(metrics.duration / 1000).toFixed(1)}s total`
+          : undefined,
+      value: metrics?.duration !== undefined ? formatDuration(metrics.duration) : '-',
     },
     {
       bgColor: 'var(--ant-color-primary-bg)',

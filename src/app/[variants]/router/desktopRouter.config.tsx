@@ -396,10 +396,23 @@ export const desktopRoutes: RouteConfig[] = [
       // Eval routes
       {
         children: [
+          // Home (overview)
           {
-            element: dynamicElement(() => import('../(main)/eval'), 'Desktop > Eval > Overview'),
-            index: true,
+            children: [
+              {
+                element: dynamicElement(
+                  () => import('../(main)/eval'),
+                  'Desktop > Eval > Overview',
+                ),
+                index: true,
+              },
+            ],
+            element: dynamicElement(
+              () => import('../(main)/eval/(home)/_layout'),
+              'Desktop > Eval > Home > Layout',
+            ),
           },
+          // Bench routes (with dedicated sidebar)
           {
             children: [
               {
@@ -437,6 +450,10 @@ export const desktopRoutes: RouteConfig[] = [
                 path: 'datasets/:datasetId',
               },
             ],
+            element: dynamicElement(
+              () => import('../(main)/eval/bench/[benchmarkId]/_layout'),
+              'Desktop > Eval > Bench > Layout',
+            ),
             path: 'bench/:benchmarkId',
           },
         ],

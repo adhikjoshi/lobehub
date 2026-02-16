@@ -7,7 +7,7 @@ export type { RubricType as EvalMode } from './rubric';
 
 export interface EvalConfig {
   [key: string]: unknown;
-  prompt?: string;
+  judgePrompt?: string;
 }
 
 /**
@@ -86,6 +86,7 @@ export interface EvalRunMetrics {
   passRate: number;
   rubricScores?: Record<string, number>;
   totalCases: number;
+  totalCost?: number;
 }
 
 /**
@@ -124,9 +125,13 @@ export interface EvalRubricScore {
  * Evaluation result stored on RunTopic after scoring
  */
 export interface EvalRunTopicResult {
+  completionReason?: string;
+  cost?: number;
+  duration?: number;
   error?: string;
   extractedAnswer?: string;
   rubricScores: EvalRubricScore[];
+  steps?: number;
 }
 
 /**

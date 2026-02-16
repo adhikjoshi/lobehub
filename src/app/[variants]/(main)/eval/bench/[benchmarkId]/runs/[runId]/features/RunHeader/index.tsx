@@ -1,6 +1,7 @@
 'use client';
 
 import { SESSION_CHAT_URL } from '@lobechat/const';
+import type { AgentEvalRunDetail } from '@lobechat/types';
 import { ActionIcon, Avatar, Flexbox } from '@lobehub/ui';
 import { App, Button, Card, Popconfirm, Progress, Typography } from 'antd';
 import { ArrowLeft, ChevronDown, ChevronUp, Pencil, Play, Square, Trash2 } from 'lucide-react';
@@ -15,7 +16,7 @@ import { useEvalStore } from '@/store/eval';
 interface RunHeaderProps {
   benchmarkId: string;
   hideStart?: boolean;
-  run: any;
+  run: AgentEvalRunDetail;
 }
 
 const RunHeader = memo<RunHeaderProps>(({ run, benchmarkId, hideStart }) => {

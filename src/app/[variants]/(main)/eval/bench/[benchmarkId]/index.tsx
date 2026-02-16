@@ -24,7 +24,7 @@ import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 
 import { parseAsStringEnum, useQueryState } from '@/hooks/useQueryParam';
-import { useEvalStore } from '@/store/eval';
+import { runSelectors, useEvalStore } from '@/store/eval';
 
 import BenchmarkHeader from './features/BenchmarkHeader';
 import DatasetsTab from './features/DatasetsTab';
@@ -138,7 +138,7 @@ const BenchmarkDetail = memo(() => {
   const datasets = useEvalStore((s) => s.datasetList);
   const refreshDatasets = useEvalStore((s) => s.refreshDatasets);
   const useFetchRuns = useEvalStore((s) => s.useFetchRuns);
-  const runList = useEvalStore((s) => s.runList);
+  const runList = useEvalStore(runSelectors.runList);
 
   useFetchBenchmarkDetail(benchmarkId);
   useFetchDatasets(benchmarkId);
@@ -158,10 +158,10 @@ const BenchmarkDetail = memo(() => {
   // Fetch all runs for this benchmark (pass undefined to get all)
   useFetchRuns(undefined);
 
-  const completedRuns = runList.filter((r: any) => r.status === 'completed');
+  const completedRuns = runList.filter((r) => r.status === 'completed');
   const bestScore =
     completedRuns.length > 0
-      ? Math.max(...completedRuns.map((r: any) => r.metrics?.score || 0))
+      ? Math.max(...completedRuns.map((r) => r.metrics?.averageScore || 0))
       : null;
 
   if (!benchmark) return null;

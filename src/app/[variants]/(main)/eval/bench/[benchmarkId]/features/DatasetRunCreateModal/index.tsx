@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
 import { agentService } from '@/services/agent';
-import { useEvalStore } from '@/store/eval';
+import { runSelectors, useEvalStore } from '@/store/eval';
 
 const agentSelectCls = cx(css`
   .ant-select-content-value {
@@ -51,7 +51,7 @@ const DatasetRunCreateModal = memo<DatasetRunCreateModalProps>(
     const navigate = useNavigate();
     const createRun = useEvalStore((s) => s.createRun);
     const startRun = useEvalStore((s) => s.startRun);
-    const isCreatingRun = useEvalStore((s) => s.isCreatingRun);
+    const isCreatingRun = useEvalStore(runSelectors.isCreatingRun);
     const [form] = Form.useForm();
 
     const [agents, setAgents] = useState<AgentOption[]>([]);

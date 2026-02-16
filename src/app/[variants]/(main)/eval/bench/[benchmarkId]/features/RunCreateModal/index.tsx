@@ -1,16 +1,16 @@
 'use client';
 
 import { DEFAULT_INBOX_AVATAR, INBOX_SESSION_ID, SESSION_CHAT_URL } from '@lobechat/const';
-import { ActionIcon, Avatar } from '@lobehub/ui';
-import { Button, Collapse, Form, Input, InputNumber, Modal, Select, Space, Typography } from 'antd';
+import { Accordion, AccordionItem, ActionIcon, Avatar, Flexbox } from '@lobehub/ui';
+import { Button, Dropdown, Form, Input, InputNumber, Modal, Select, Space, Typography } from 'antd';
 import { css, cx } from 'antd-style';
-import { SquareArrowOutUpRight } from 'lucide-react';
+import { ChevronDown, SquareArrowOutUpRight } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
 import { agentService } from '@/services/agent';
-import { useEvalStore } from '@/store/eval';
+import { runSelectors, useEvalStore } from '@/store/eval';
 
 const agentSelectCls = cx(css`
   .ant-select-content-value {
@@ -39,7 +39,7 @@ const RunCreateModal = memo<RunCreateModalProps>(({ open, onClose, benchmarkId, 
   const navigate = useNavigate();
   const createRun = useEvalStore((s) => s.createRun);
   const startRun = useEvalStore((s) => s.startRun);
-  const isCreatingRun = useEvalStore((s) => s.isCreatingRun);
+  const isCreatingRun = useEvalStore(runSelectors.isCreatingRun);
   const datasetList = useEvalStore((s) => s.datasetList);
   const [form] = Form.useForm();
 
@@ -131,12 +131,24 @@ const RunCreateModal = memo<RunCreateModalProps>(({ open, onClose, benchmarkId, 
       footer={
         <Space>
           <Button onClick={handleClose}>{t('common.cancel')}</Button>
-          <Button loading={isCreatingRun} onClick={() => handleSubmit(false)}>
-            {t('run.create.createOnly')}
-          </Button>
-          <Button loading={isCreatingRun} type="primary" onClick={() => handleSubmit(true)}>
-            {t('run.create.confirm')}
-          </Button>
+          <Space.Compact>
+            <Button loading={isCreatingRun} type="primary" onClick={() => handleSubmit(false)}>
+              {t('run.create.createOnly')}
+            </Button>
+            <Dropdown
+              menu={{
+                items: [
+                  {
+                    key: 'createAndStart',
+                    label: t('run.create.confirm'),
+                    onClick: () => handleSubmit(true),
+                  },
+                ],
+              }}
+            >
+              <Button icon={<ChevronDown size={14} />} loading={isCreatingRun} type="primary" />
+            </Dropdown>
+          </Space.Compact>
         </Space>
       }
       onCancel={handleClose}
@@ -222,34 +234,38 @@ const RunCreateModal = memo<RunCreateModalProps>(({ open, onClose, benchmarkId, 
           />
         </Form.Item>
 
-        <Collapse
-          ghost
-          items={[
-            {
-              children: (
-                <>
-                  <Form.Item
-                    initialValue={5}
-                    label={t('run.config.concurrency')}
-                    name="concurrency"
-                  >
-                    <InputNumber max={10} min={1} style={{ width: '100%' }} variant="filled" />
-                  </Form.Item>
-                  <Form.Item initialValue={300_000} label={t('run.config.timeout')} name="timeout">
-                    <InputNumber
-                      min={30_000}
-                      step={30_000}
-                      style={{ width: '100%' }}
-                      variant="filled"
-                    />
-                  </Form.Item>
-                </>
-              ),
-              key: 'advanced',
-              label: t('run.create.advanced'),
-            },
-          ]}
-        />
+        <Accordion>
+          <AccordionItem
+            itemKey="advanced"
+            paddingBlock={6}
+            paddingInline={4}
+            title={t('run.create.advanced')}
+          >
+            <Flexbox gap={16} style={{ paddingTop: 8 }}>
+              <Form.Item
+                initialValue={5}
+                label={t('run.config.concurrency')}
+                name="concurrency"
+                style={{ marginBottom: 0 }}
+              >
+                <InputNumber max={10} min={1} style={{ width: '100%' }} variant="filled" />
+              </Form.Item>
+              <Form.Item
+                initialValue={300_000}
+                label={t('run.config.timeout')}
+                name="timeout"
+                style={{ marginBottom: 0 }}
+              >
+                <InputNumber
+                  min={30_000}
+                  step={30_000}
+                  style={{ width: '100%' }}
+                  variant="filled"
+                />
+              </Form.Item>
+            </Flexbox>
+          </AccordionItem>
+        </Accordion>
       </Form>
     </Modal>
   );

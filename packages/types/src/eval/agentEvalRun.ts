@@ -1,4 +1,5 @@
-import  { type EvalRunConfig, type EvalRunMetrics } from './agentEval';
+import type { EvalRunConfig, EvalRunMetrics, EvalRunTopicResult } from './agentEval';
+import type { AgentEvalDataset } from './agentEvalDataset';
 
 // ============================================
 // Run Entity Types
@@ -11,6 +12,14 @@ export type AgentEvalRunStatus =
   | 'idle'
   | 'pending'
   | 'running';
+
+export interface AgentEvalRunTargetAgent {
+  avatar?: string;
+  id: string;
+  model?: string;
+  provider?: string;
+  title?: string;
+}
 
 /**
  * Full run entity (for detail pages)
@@ -34,16 +43,47 @@ export interface AgentEvalRun {
  * Excludes heavy fields like full config, may include summary metrics
  */
 export interface AgentEvalRunListItem {
-  // Summary metrics for UI (not full metrics object)
   averageScore?: number;
+  completedCases?: number;
+  config?: EvalRunConfig | null;
   createdAt: Date;
   datasetId: string;
+  datasetName?: string;
+  errorCount?: number;
+  failCount?: number;
   id: string;
+  metrics?: EvalRunMetrics | null;
   name?: string | null;
+  passCount?: number;
   passRate?: number;
   status: AgentEvalRunStatus;
-
+  targetAgent?: AgentEvalRunTargetAgent;
   targetAgentId?: string | null;
   totalCases?: number;
+  totalCost?: number;
+  totalDuration?: number;
   updatedAt: Date;
+  userId?: string;
+}
+
+export interface AgentEvalRunDetail extends AgentEvalRun {
+  dataset?: AgentEvalDataset | null;
+  targetAgent?: AgentEvalRunTargetAgent;
+  topics?: AgentEvalRunTopicResult[];
+}
+
+export interface AgentEvalRunTopicResult {
+  evalResult?: EvalRunTopicResult | null;
+  passed?: boolean | null;
+  score?: number | null;
+  testCase?: any;
+  testCaseId: string;
+  topic?: any;
+  topicId: string;
+}
+
+export interface AgentEvalRunResults {
+  results: AgentEvalRunTopicResult[];
+  runId: string;
+  total: number;
 }

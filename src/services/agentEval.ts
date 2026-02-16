@@ -50,7 +50,7 @@ class AgentEvalService {
   async createDataset(params: {
     benchmarkId: string;
     description?: string;
-    evalConfig?: { prompt?: string };
+    evalConfig?: { judgePrompt?: string };
     evalMode?: RubricType;
     identifier: string;
     metadata?: Record<string, unknown>;
@@ -61,7 +61,7 @@ class AgentEvalService {
 
   async updateDataset(params: {
     description?: string;
-    evalConfig?: { prompt?: string } | null;
+    evalConfig?: { judgePrompt?: string } | null;
     evalMode?: RubricType | null;
     id: string;
     metadata?: Record<string, unknown>;
@@ -109,7 +109,7 @@ class AgentEvalService {
       input: string;
     };
     datasetId: string;
-    evalConfig?: { prompt?: string };
+    evalConfig?: { judgePrompt?: string };
     evalMode?: RubricType;
     metadata?: {
       difficulty?: 'easy' | 'medium' | 'hard';
@@ -126,7 +126,7 @@ class AgentEvalService {
       expected?: string;
       input: string;
     };
-    evalConfig?: { prompt?: string } | null;
+    evalConfig?: { judgePrompt?: string } | null;
     evalMode?: RubricType | null;
     metadata?: Record<string, unknown>;
     sortOrder?: number;

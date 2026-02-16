@@ -1,19 +1,25 @@
+import type {
+  AgentEvalRunDetail,
+  AgentEvalRunListItem,
+  AgentEvalRunResults,
+} from '@lobechat/types';
+
 export interface RunSliceState {
   isCreatingRun: boolean;
-  isLoadingRunDetail: boolean;
-  isLoadingRunResults: boolean;
   isLoadingRuns: boolean;
-  runDetail: any | null;
-  runList: any[];
-  runResults: any | null;
+  loadingRunDetailIds: string[];
+  loadingRunResultIds: string[];
+  runDetailMap: Record<string, AgentEvalRunDetail>;
+  runList: AgentEvalRunListItem[];
+  runResultsMap: Record<string, AgentEvalRunResults>;
 }
 
 export const runInitialState: RunSliceState = {
   isCreatingRun: false,
-  isLoadingRunDetail: false,
-  isLoadingRunResults: false,
-  isLoadingRuns: false,
-  runDetail: null,
+  isLoadingRuns: true,
+  loadingRunDetailIds: [],
+  loadingRunResultIds: [],
+  runDetailMap: {},
   runList: [],
-  runResults: null,
+  runResultsMap: {},
 };

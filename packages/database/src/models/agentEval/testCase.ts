@@ -1,7 +1,7 @@
-import { count, eq } from 'drizzle-orm';
+import { count, eq, sql } from 'drizzle-orm';
 
-import { type NewAgentEvalTestCase, agentEvalTestCases } from '../../schemas';
-import { LobeChatDatabase } from '../../type';
+import { agentEvalTestCases, type NewAgentEvalTestCase } from '../../schemas';
+import { type LobeChatDatabase } from '../../type';
 
 export class AgentEvalTestCaseModel {
   private userId: string;
@@ -16,6 +16,15 @@ export class AgentEvalTestCaseModel {
    * Create a single test case
    */
   create = async (params: NewAgentEvalTestCase) => {
+    if (params.sortOrder === undefined || params.sortOrder === null) {
+      const [maxResult] = await this.db
+        .select({ max: sql<number>`COALESCE(MAX(${agentEvalTestCases.sortOrder}), -1)` })
+        .from(agentEvalTestCases)
+        .where(eq(agentEvalTestCases.datasetId, params.datasetId));
+
+      params = { ...params, sortOrder: (maxResult?.max ?? -1) + 1 };
+    }
+
     const [result] = await this.db.insert(agentEvalTestCases).values(params).returning();
     return result;
   };

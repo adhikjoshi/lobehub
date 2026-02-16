@@ -50,10 +50,13 @@ export interface FinalizeRunPayload {
 }
 
 export interface OnTrajectoryCompletePayload {
+  cost?: number;
+  duration?: number;
   operationId: string;
   reason: string;
   runId: string;
   status: string;
+  steps?: number;
   testCaseId: string;
   userId: string;
 }

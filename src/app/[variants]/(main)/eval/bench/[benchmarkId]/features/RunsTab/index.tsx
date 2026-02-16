@@ -1,12 +1,13 @@
 'use client';
 
+import type { AgentEvalRunListItem } from '@lobechat/types';
 import { Button, Flexbox } from '@lobehub/ui';
 import { Select } from 'antd';
 import { Plus } from 'lucide-react';
 import { memo, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useEvalStore } from '@/store/eval';
+import { runSelectors, useEvalStore } from '@/store/eval';
 
 import RunCreateModal from '../RunCreateModal';
 import RunEditModal from '../RunEditModal';
@@ -20,17 +21,17 @@ interface RunsTabProps {
 const RunsTab = memo<RunsTabProps>(({ benchmarkId }) => {
   const { t } = useTranslation('eval');
   const [createRunOpen, setCreateRunOpen] = useState(false);
-  const [editingRun, setEditingRun] = useState<any>(null);
+  const [editingRun, setEditingRun] = useState<AgentEvalRunListItem | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const useFetchRuns = useEvalStore((s) => s.useFetchRuns);
-  const runList = useEvalStore((s) => s.runList);
+  const runList = useEvalStore(runSelectors.runList);
   const refreshRuns = useEvalStore((s) => s.refreshRuns);
   useFetchRuns(undefined);
 
   const sortedRuns = useMemo(
     () =>
       [...runList].sort(
-        (a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
       ),
     [runList],
   );
@@ -38,9 +39,9 @@ const RunsTab = memo<RunsTabProps>(({ benchmarkId }) => {
   const filteredRuns = useMemo(() => {
     if (statusFilter === 'all') return sortedRuns;
     if (statusFilter === 'active') {
-      return sortedRuns.filter((r: any) => r.status === 'running' || r.status === 'pending');
+      return sortedRuns.filter((r) => r.status === 'running' || r.status === 'pending');
     }
-    return sortedRuns.filter((r: any) => r.status === statusFilter);
+    return sortedRuns.filter((r) => r.status === statusFilter);
   }, [sortedRuns, statusFilter]);
 
   const statusOptions = [
@@ -83,7 +84,7 @@ const RunsTab = memo<RunsTabProps>(({ benchmarkId }) => {
           </p>
         ) : (
           <Flexbox gap={12}>
-            {filteredRuns.map((run: any) => (
+            {filteredRuns.map((run) => (
               <RunCard
                 benchmarkId={benchmarkId}
                 key={run.id}

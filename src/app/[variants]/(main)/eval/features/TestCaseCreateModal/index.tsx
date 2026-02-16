@@ -44,7 +44,7 @@ const TestCaseCreateModal = memo<TestCaseCreateModalProps>(
             input: values.input,
           },
           datasetId,
-          evalConfig: values.evalConfig?.prompt ? values.evalConfig : undefined,
+          evalConfig: values.evalConfig?.judgePrompt ? values.evalConfig : undefined,
           evalMode: values.evalMode || undefined,
           metadata: {
             ...(values.difficulty ? { difficulty: values.difficulty } : {}),
@@ -118,7 +118,7 @@ const TestCaseCreateModal = memo<TestCaseCreateModalProps>(
             />
           </Form.Item>
           {evalModeValue === 'llm-rubric' && (
-            <Form.Item label={t('evalMode.prompt.label')} name={['evalConfig', 'prompt']}>
+            <Form.Item label={t('evalMode.prompt.label')} name={['evalConfig', 'judgePrompt']}>
               <Input.TextArea
                 autoSize={{ maxRows: 8, minRows: 3 }}
                 placeholder={t('evalMode.prompt.placeholder')}

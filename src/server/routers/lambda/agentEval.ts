@@ -35,7 +35,7 @@ const rubricTypeSchema = z.enum([
   'rubric',
 ]);
 
-const evalConfigSchema = z.object({ prompt: z.string().optional() }).passthrough();
+const evalConfigSchema = z.object({ judgePrompt: z.string().optional() }).passthrough();
 
 const agentEvalProcedure = authedProcedure.use(serverDatabase).use(async (opts) => {
   const { ctx } = opts;

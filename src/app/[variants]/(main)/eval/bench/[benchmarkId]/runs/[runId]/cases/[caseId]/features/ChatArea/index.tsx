@@ -1,27 +1,32 @@
 'use client';
 
 import { Flexbox } from '@lobehub/ui';
-import { Typography } from 'antd';
-import { memo } from 'react';
-import { useTranslation } from 'react-i18next';
+import { memo, useCallback } from 'react';
 
-import MessageBubble from './MessageBubble';
+import { ChatList, ConversationProvider } from '@/features/Conversation';
+import MessageItem from '@/features/Conversation/Messages';
+import { useInitAgentConfig } from '@/hooks/useInitAgentConfig';
 
 interface ChatAreaProps {
-  messages: any[];
+  agentId: string;
+  topicId: string;
 }
 
-const ChatArea = memo<ChatAreaProps>(({ messages }) => {
-  const { t } = useTranslation('eval');
+const ChatArea = memo<ChatAreaProps>(({ agentId, topicId }) => {
+  useInitAgentConfig(agentId);
+
+  const itemContent = useCallback(
+    (index: number, id: string) => <MessageItem disableEditing id={id} index={index} />,
+    [],
+  );
 
   return (
-    <Flexbox gap={12}>
-      <Typography.Text strong>{t('caseDetail.chatArea.title')}</Typography.Text>
-      <Flexbox gap={8} style={{ maxHeight: '60vh', overflowY: 'auto' }}>
-        {messages.map((msg: any, index: number) => (
-          <MessageBubble key={index} message={msg} />
-        ))}
-      </Flexbox>
+    <Flexbox flex={1} style={{ overflow: 'hidden' }} onContextMenu={(e) => e.preventDefault()}>
+      <ConversationProvider context={{ agentId, topicId }}>
+        <Flexbox flex={1} style={{ height: '100%', position: 'relative' }}>
+          <ChatList disableActionsBar itemContent={itemContent} />
+        </Flexbox>
+      </ConversationProvider>
     </Flexbox>
   );
 });

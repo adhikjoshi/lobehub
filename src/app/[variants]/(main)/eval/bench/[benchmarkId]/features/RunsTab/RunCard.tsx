@@ -1,3 +1,4 @@
+import type { AgentEvalRunListItem } from '@lobechat/types';
 import { Flexbox, Icon } from '@lobehub/ui';
 import { App, Card, Dropdown, Progress } from 'antd';
 import { createStaticStyles } from 'antd-style';
@@ -66,9 +67,9 @@ const styles = createStaticStyles(({ css, cssVar }) => ({
 
 interface RunCardProps {
   benchmarkId: string;
-  onEdit?: (run: any) => void;
+  onEdit?: (run: AgentEvalRunListItem) => void;
   onRefresh?: () => Promise<void>;
-  run: any;
+  run: AgentEvalRunListItem;
 }
 
 const RunCard = memo<RunCardProps>(({ benchmarkId, run, onRefresh, onEdit }) => {
@@ -78,16 +79,19 @@ const RunCard = memo<RunCardProps>(({ benchmarkId, run, onRefresh, onEdit }) => 
   const startRun = useEvalStore((s) => s.startRun);
   const abortRun = useEvalStore((s) => s.abortRun);
 
-  const progress = run.totalCases > 0 ? (run.completedCases / run.totalCases) * 100 : 0;
-  const passRate = run.completedCases > 0 ? (run.passCount / run.completedCases) * 100 : 0;
-  const hasStats =
-    (run.status === 'completed' || run.status === 'running') && run.completedCases > 0;
+  const totalCases = run.totalCases ?? 0;
+  const completedCases = run.completedCases ?? 0;
+  const passCount = run.passCount ?? 0;
+  const errorCount = run.errorCount ?? 0;
+  const progress = totalCases > 0 ? (completedCases / totalCases) * 100 : 0;
+  const passRate = completedCases > 0 ? (passCount / completedCases) * 100 : 0;
+  const hasStats = (run.status === 'completed' || run.status === 'running') && completedCases > 0;
   const canStart = run.status === 'idle' || run.status === 'failed' || run.status === 'aborted';
   const isActive = run.status === 'running' || run.status === 'pending';
 
-  const formatDate = (iso?: string) => {
-    if (!iso) return '';
-    const d = new Date(iso);
+  const formatDate = (date?: Date | string) => {
+    if (!date) return '';
+    const d = date instanceof Date ? date : new Date(date);
     return d.toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
   };
 
@@ -220,7 +224,7 @@ const RunCard = memo<RunCardProps>(({ benchmarkId, run, onRefresh, onEdit }) => 
             <Flexbox gap={4} style={{ width: 144 }}>
               <Flexbox horizontal align="center" justify="space-between">
                 <span className={styles.meta}>
-                  {run.completedCases}/{run.totalCases}
+                  {completedCases}/{totalCases}
                 </span>
                 <span className={styles.meta}>{progress.toFixed(0)}%</span>
               </Flexbox>
@@ -233,20 +237,20 @@ const RunCard = memo<RunCardProps>(({ benchmarkId, run, onRefresh, onEdit }) => 
             <Flexbox horizontal align="center" gap={12}>
               <span className={styles.stat} style={{ color: 'var(--ant-color-success)' }}>
                 <Icon icon={CheckCircle2} size={14} />
-                {run.passCount}
+                {passCount}
               </span>
               <span className={styles.stat} style={{ color: 'var(--ant-color-error)' }}>
                 <Icon icon={XCircle} size={14} />
-                {run.failCount}
+                {run.failCount ?? 0}
               </span>
-              {run.errorCount > 0 && (
+              {errorCount > 0 && (
                 <span className={styles.stat} style={{ color: 'var(--ant-color-warning)' }}>
                   <Icon icon={AlertTriangle} size={14} />
-                  {run.errorCount}
+                  {errorCount}
                 </span>
               )}
               <Flexbox gap={2} style={{ minWidth: 60, textAlign: 'right' }}>
-                <span className={styles.score}>{(run.metrics?.score || 0).toFixed(1)}</span>
+                <span className={styles.score}>{(run.metrics?.averageScore || 0).toFixed(1)}</span>
                 <span style={{ color: 'var(--ant-color-text-tertiary)', fontSize: 10 }}>
                   {passRate.toFixed(0)}% pass
                 </span>

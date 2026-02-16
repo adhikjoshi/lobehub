@@ -1,6 +1,7 @@
 'use client';
 
 import { DEFAULT_INBOX_AVATAR, INBOX_SESSION_ID, SESSION_CHAT_URL } from '@lobechat/const';
+import type { AgentEvalRunStatus } from '@lobechat/types';
 import { ActionIcon, Avatar } from '@lobehub/ui';
 import { App, Form, Input, Modal, Select } from 'antd';
 import { SquareArrowOutUpRight } from 'lucide-react';
@@ -21,7 +22,13 @@ interface AgentOption {
 interface RunEditModalProps {
   onClose: () => void;
   open: boolean;
-  run: any;
+  run: {
+    datasetId: string;
+    id: string;
+    name?: string | null;
+    status: AgentEvalRunStatus;
+    targetAgentId?: string | null;
+  };
 }
 
 const RunEditModal = memo<RunEditModalProps>(({ open, onClose, run }) => {

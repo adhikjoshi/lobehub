@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { agentEvalService } from '@/services/agentEval';
-import { useEvalStore } from '@/store/eval';
+import { runSelectors, useEvalStore } from '@/store/eval';
 
 import DatasetEditModal from '../../../../features/DatasetEditModal';
 import DatasetImportModal from '../../../../features/DatasetImportModal';
@@ -39,7 +39,7 @@ const DatasetDetail = memo(() => {
   const useFetchDatasetDetail = useEvalStore((s) => s.useFetchDatasetDetail);
   const useFetchTestCases = useEvalStore((s) => s.useFetchTestCases);
   const useFetchRuns = useEvalStore((s) => s.useFetchRuns);
-  const runList = useEvalStore((s) => s.runList);
+  const runList = useEvalStore(runSelectors.runList);
   const refreshTestCases = useEvalStore((s) => s.refreshTestCases);
   const refreshDatasetDetail = useEvalStore((s) => s.refreshDatasetDetail);
 
@@ -49,7 +49,7 @@ const DatasetDetail = memo(() => {
   const sortedRuns = useMemo(
     () =>
       [...runList].sort(
-        (a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
       ),
     [runList],
   );
@@ -244,7 +244,7 @@ const DatasetDetail = memo(() => {
             </Flexbox>
             {sortedRuns.length > 0 ? (
               <Flexbox gap={12}>
-                {sortedRuns.map((run: any) => (
+                {sortedRuns.map((run) => (
                   <RunCard benchmarkId={benchmarkId!} key={run.id} run={run} />
                 ))}
               </Flexbox>

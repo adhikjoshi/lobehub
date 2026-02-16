@@ -22,22 +22,42 @@ const log = debug('lobe-cloud:workflows:on-trajectory-complete');
 export async function POST(req: Request) {
   try {
     const body = (await req.json()) as OnTrajectoryCompletePayload;
-    const { runId, testCaseId, userId, operationId, reason, status } = body;
+    const { runId, testCaseId, userId, operationId, reason, status, cost, duration, steps } = body;
 
     if (!runId || !testCaseId || !userId) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
     log(
-      'Received: runId=%s testCaseId=%s operationId=%s reason=%s status=%s',
+      'Received: runId=%s testCaseId=%s operationId=%s reason=%s status=%s cost=%s duration=%s steps=%s',
       runId,
       testCaseId,
       operationId,
       reason,
       status,
+      cost,
+      duration,
+      steps,
     );
 
     const db = await getServerDB();
+    const runTopicModel = new AgentEvalRunTopicModel(db, userId);
+
+    // Write runtime data to RunTopic
+    const runTopic = await runTopicModel.findByRunAndTestCase(runId, testCaseId);
+    if (runTopic) {
+      await runTopicModel.updateByRunAndTopic(runTopic.runId, runTopic.topicId, {
+        evalResult: {
+          ...runTopic.evalResult,
+          completionReason: reason,
+          cost,
+          duration,
+          rubricScores: runTopic.evalResult?.rubricScores ?? [],
+          steps,
+        },
+      });
+      log('Updated RunTopic runtime data: runId=%s testCaseId=%s', runId, testCaseId);
+    }
 
     // Get run to read totalCases
     const runModel = new AgentEvalRunModel(db, userId);
@@ -51,13 +71,20 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: 'No totalCases metric, skipping completion check' });
     }
 
-    // Count existing RunTopics for this run
-    const runTopicModel = new AgentEvalRunTopicModel(db, userId);
-    const completedTopics = await runTopicModel.findByRunId(runId);
+    // Count RunTopics that have actually completed (have completionReason from webhook)
+    const allTopics = await runTopicModel.findByRunId(runId);
+    const completedCount = allTopics.filter(
+      (t) => t.evalResult && 'completionReason' in t.evalResult,
+    ).length;
 
-    log('Completion check: %d/%d', completedTopics.length, totalCases);
+    log(
+      'Completion check: %d/%d (total RunTopics: %d)',
+      completedCount,
+      totalCases,
+      allTopics.length,
+    );
 
-    if (completedTopics.length >= totalCases) {
+    if (completedCount >= totalCases) {
       console.info(
         '[on-trajectory-complete] All %d test cases done for run %s, triggering finalize',
         totalCases,

@@ -70,6 +70,11 @@ export default {
   'caseDetail.judgeComment': 'Judge Comment',
   'caseDetail.resources': 'Resources',
   'caseDetail.score': 'Score',
+  'caseDetail.completionReason': 'Status',
+  'caseDetail.section.runtime': 'Runtime',
+  'caseDetail.section.scoring': 'Scoring Details',
+  'caseDetail.section.testCase': 'Test Case',
+  'caseDetail.steps': 'Steps',
   'caseDetail.tokens': 'Token Usage',
 
   'dataset.actions.addDataset': 'Add Dataset',
@@ -234,6 +239,8 @@ export default {
 
   'sidebar.benchmarks': 'Benchmarks',
   'sidebar.dashboard': 'Dashboard',
+  'sidebar.datasets': 'Datasets',
+  'sidebar.runs': 'Runs',
 
   'run.status.aborted': 'Aborted',
   'run.status.completed': 'Completed',

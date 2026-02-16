@@ -57,7 +57,7 @@ const TestCaseEditModal = memo<TestCaseEditModalProps>(({ open, onClose, testCas
           expected: values.expected,
           input: values.input,
         },
-        evalConfig: values.evalConfig?.prompt ? values.evalConfig : null,
+        evalConfig: values.evalConfig?.judgePrompt ? values.evalConfig : null,
         evalMode: values.evalMode || null,
         id: testCase.id,
         metadata: {
@@ -128,7 +128,7 @@ const TestCaseEditModal = memo<TestCaseEditModalProps>(({ open, onClose, testCas
           />
         </Form.Item>
         {evalModeValue === 'llm-rubric' && (
-          <Form.Item label={t('evalMode.prompt.label')} name={['evalConfig', 'prompt']}>
+          <Form.Item label={t('evalMode.prompt.label')} name={['evalConfig', 'judgePrompt']}>
             <Input.TextArea
               autoSize={{ maxRows: 8, minRows: 3 }}
               placeholder={t('evalMode.prompt.placeholder')}

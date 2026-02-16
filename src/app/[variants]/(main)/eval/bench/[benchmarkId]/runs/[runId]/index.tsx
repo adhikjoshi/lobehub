@@ -22,9 +22,9 @@ const RunDetail = memo(() => {
   const { benchmarkId, runId } = useParams<{ benchmarkId: string; runId: string }>();
   const useFetchRunDetail = useEvalStore((s) => s.useFetchRunDetail);
   const useFetchRunResults = useEvalStore((s) => s.useFetchRunResults);
-  const runDetail = useEvalStore(runSelectors.runDetail);
-  const runResults = useEvalStore(runSelectors.runResults);
-  const isActive = useEvalStore(runSelectors.isRunActive);
+  const runDetail = useEvalStore(runSelectors.getRunDetailById(runId!));
+  const runResults = useEvalStore(runSelectors.getRunResultsById(runId!));
+  const isActive = useEvalStore(runSelectors.isRunActive(runId!));
   const refreshRunDetail = useEvalStore((s) => s.refreshRunDetail);
   const pollingRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 

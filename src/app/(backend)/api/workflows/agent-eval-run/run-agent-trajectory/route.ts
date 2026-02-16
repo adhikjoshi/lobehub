@@ -58,7 +58,8 @@ export const { POST } = serve<RunAgentTrajectoryPayload>(
     const topic = await context.run('agent-eval-run:create-topic', async () => {
       const topicModel = new TopicModel(db, userId);
       return topicModel.create({
-        title: `[Eval #${attemptNumber + 1}] ${testCase.content.input?.slice(0, 50) || 'Test Case'}...`,
+        agentId: run.targetAgentId ?? undefined,
+        title: `[Eval Case #${(testCase.sortOrder ?? 0) + 1}] ${testCase.content.input?.slice(0, 50) || 'Test Case'}...`,
         trigger: 'eval',
       });
     });

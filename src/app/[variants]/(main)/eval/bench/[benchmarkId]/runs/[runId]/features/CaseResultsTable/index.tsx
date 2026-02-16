@@ -1,7 +1,7 @@
 'use client';
 
 import { Flexbox, Tag } from '@lobehub/ui';
-import { Input, Select, Table, Typography } from 'antd';
+import { Input, Select, Table } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { memo, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,8 +27,7 @@ const CaseResultsTable = memo<CaseResultsTableProps>(({ results, benchmarkId, ru
     }
     if (statusFilter !== 'all') {
       filtered = filtered.filter((r: any) => {
-        const passed = r.topic?.metadata?.passed;
-        return statusFilter === 'passed' ? passed : !passed;
+        return statusFilter === 'passed' ? r.passed : !r.passed;
       });
     }
     return filtered;
@@ -49,65 +48,36 @@ const CaseResultsTable = memo<CaseResultsTableProps>(({ results, benchmarkId, ru
     },
     {
       dataIndex: ['testCase', 'content', 'input'],
-      ellipsis: true,
       key: 'input',
       render: (text: string, record: any) => (
         <Link
           style={{ color: 'inherit', textDecoration: 'none' }}
           to={`/eval/bench/${benchmarkId}/runs/${runId}/cases/${record.testCaseId}`}
         >
-          <Typography.Text ellipsis style={{ maxWidth: 400 }}>
-            {text}
-          </Typography.Text>
+          {text}
         </Link>
       ),
       title: t('table.columns.input'),
     },
     {
-      key: 'status',
+      key: 'pass',
       render: (_: any, record: any) => {
-        const passed = record.topic?.metadata?.passed;
-        return passed === undefined ? (
+        return record.passed === undefined || record.passed === null ? (
           '-'
         ) : (
-          <Tag color={passed ? 'success' : 'error'}>
-            {passed ? t('table.filter.passed') : t('table.filter.failed')}
+          <Tag color={record.passed ? 'success' : 'error'}>
+            {record.passed ? t('table.filter.passed') : t('table.filter.failed')}
           </Tag>
         );
       },
-      title: t('table.columns.status'),
-      width: 100,
-    },
-    {
-      key: 'score',
-      render: (_: any, record: any) => {
-        const score = record.topic?.metadata?.totalScore;
-        if (score === undefined) return '-';
-        return (
-          <span
-            style={{
-              color:
-                score >= 80
-                  ? 'var(--ant-color-success)'
-                  : score >= 60
-                    ? 'var(--ant-color-warning)'
-                    : 'var(--ant-color-error)',
-              fontFamily: 'monospace',
-              fontWeight: 600,
-            }}
-          >
-            {score.toFixed(2)}
-          </span>
-        );
-      },
-      title: t('table.columns.score'),
+      title: 'pass@1',
       width: 100,
     },
     {
       key: 'duration',
       render: (_: any, record: any) => {
-        const duration = record.topic?.metadata?.duration;
-        return duration !== undefined ? (
+        const duration = record.evalResult?.duration;
+        return duration !== undefined && duration !== null ? (
           <span
             style={{
               color: 'var(--ant-color-text-tertiary)',

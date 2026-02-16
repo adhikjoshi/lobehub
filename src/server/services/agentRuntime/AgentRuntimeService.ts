@@ -912,12 +912,20 @@ export class AgentRuntimeService {
 
     try {
       log('[%s] Triggering completion webhook: %s', operationId, webhook.url);
+
+      const duration = state.createdAt
+        ? Date.now() - new Date(state.createdAt).getTime()
+        : undefined;
+
       await fetch(webhook.url, {
         body: JSON.stringify({
           ...webhook.body,
+          cost: state.cost?.total,
+          duration,
           operationId,
           reason,
           status: state.status,
+          steps: state.stepCount,
         }),
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',

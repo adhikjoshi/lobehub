@@ -94,9 +94,17 @@ export const { POST } = serve<FinalizeRunPayload>(
       let passedCases = 0;
       let failedCases = 0;
       let totalScore = 0;
+      let totalDuration = 0;
+      let totalCost = 0;
       const rubricScoreAcc: Record<string, { sum: number; count: number }> = {};
 
       for (const runTopic of runTopics) {
+        const existingResult = runTopic.evalResult;
+
+        // Accumulate runtime metrics from on-trajectory-complete
+        if (existingResult?.duration) totalDuration += existingResult.duration;
+        if (existingResult?.cost) totalCost += existingResult.cost;
+
         // Get messages for this topic
         const messages = await messageModel.query({ topicId: runTopic.topicId });
 
@@ -108,7 +116,7 @@ export const { POST } = serve<FinalizeRunPayload>(
           // No assistant output — mark as failed
           failedCases++;
           await runTopicModel.updateByRunAndTopic(runTopic.runId, runTopic.topicId, {
-            evalResult: { error: 'No assistant output', rubricScores: [] },
+            evalResult: { ...existingResult, error: 'No assistant output', rubricScores: [] },
             passed: false,
             score: 0,
           });
@@ -124,6 +132,7 @@ export const { POST } = serve<FinalizeRunPayload>(
         });
 
         const evalResult: EvalRunTopicResult = {
+          ...existingResult,
           rubricScores: result.rubricResults.map((r) => ({
             reason: r.reason,
             rubricId: r.rubricId,
@@ -164,11 +173,13 @@ export const { POST } = serve<FinalizeRunPayload>(
 
       return {
         averageScore: totalCases > 0 ? totalScore / totalCases : 0,
+        duration: totalDuration || undefined,
         failedCases,
         passRate: totalCases > 0 ? passedCases / totalCases : 0,
         passedCases,
         rubricScores,
         totalCases,
+        totalCost: totalCost || undefined,
       } satisfies EvalRunMetrics;
     });
 

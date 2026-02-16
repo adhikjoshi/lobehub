@@ -1,9 +1,12 @@
+import isEqual from 'fast-deep-equal';
 import type { SWRResponse } from 'swr';
 import type { StateCreator } from 'zustand/vanilla';
 
 import { mutate, useClientDataSWR } from '@/libs/swr';
 import { agentEvalService } from '@/services/agentEval';
 import type { EvalStore } from '@/store/eval/store';
+
+import { type RunDetailDispatch, runDetailReducer } from './reducer';
 
 const FETCH_RUNS_KEY = 'FETCH_EVAL_RUNS';
 const FETCH_RUN_DETAIL_KEY = 'FETCH_EVAL_RUN_DETAIL';
@@ -18,6 +21,9 @@ export interface RunAction {
     targetAgentId?: string;
   }) => Promise<any>;
   deleteRun: (id: string) => Promise<void>;
+  internal_dispatchRunDetail: (payload: RunDetailDispatch) => void;
+  internal_updateRunDetailLoading: (id: string, loading: boolean) => void;
+  internal_updateRunResultLoading: (id: string, loading: boolean) => void;
   refreshRunDetail: (id: string) => Promise<void>;
   refreshRuns: (datasetId?: string) => Promise<void>;
   startRun: (id: string, force?: boolean) => Promise<void>;
@@ -56,7 +62,47 @@ export const createRunSlice: StateCreator<
 
   deleteRun: async (id) => {
     await agentEvalService.deleteRun(id);
+    get().internal_dispatchRunDetail({ id, type: 'deleteRunDetail' });
     await get().refreshRuns();
+  },
+
+  internal_dispatchRunDetail: (payload) => {
+    const currentMap = get().runDetailMap;
+    const nextMap = runDetailReducer(currentMap, payload);
+
+    if (isEqual(nextMap, currentMap)) return;
+
+    set({ runDetailMap: nextMap }, false, `dispatchRunDetail/${payload.type}`);
+  },
+
+  internal_updateRunDetailLoading: (id, loading) => {
+    set(
+      (state) => {
+        if (loading) {
+          return { loadingRunDetailIds: [...state.loadingRunDetailIds, id] };
+        }
+        return {
+          loadingRunDetailIds: state.loadingRunDetailIds.filter((i) => i !== id),
+        };
+      },
+      false,
+      'updateRunDetailLoading',
+    );
+  },
+
+  internal_updateRunResultLoading: (id, loading) => {
+    set(
+      (state) => {
+        if (loading) {
+          return { loadingRunResultIds: [...state.loadingRunResultIds, id] };
+        }
+        return {
+          loadingRunResultIds: state.loadingRunResultIds.filter((i) => i !== id),
+        };
+      },
+      false,
+      'updateRunResultLoading',
+    );
   },
 
   refreshRunDetail: async (id) => {
@@ -85,7 +131,12 @@ export const createRunSlice: StateCreator<
       () => agentEvalService.getRunDetails(id),
       {
         onSuccess: (data: any) => {
-          set({ isLoadingRunDetail: false, runDetail: data }, false, 'useFetchRunDetail/success');
+          get().internal_dispatchRunDetail({
+            id,
+            type: 'setRunDetail',
+            value: data,
+          });
+          get().internal_updateRunDetailLoading(id, false);
         },
       },
     );
@@ -98,10 +149,13 @@ export const createRunSlice: StateCreator<
       {
         onSuccess: (data: any) => {
           set(
-            { isLoadingRunResults: false, runResults: data },
+            (state) => ({
+              runResultsMap: { ...state.runResultsMap, [id]: data },
+            }),
             false,
             'useFetchRunResults/success',
           );
+          get().internal_updateRunResultLoading(id, false);
         },
       },
     );
