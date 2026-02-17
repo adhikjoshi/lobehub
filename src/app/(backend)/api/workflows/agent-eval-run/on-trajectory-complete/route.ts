@@ -97,6 +97,14 @@ export async function POST(req: Request) {
       allTopics.length,
     );
 
+    // Update run metrics with completedCases for real-time progress tracking
+    await runModel.update(runId, {
+      metrics: {
+        ...run.metrics,
+        completedCases: completedCount,
+      },
+    });
+
     if (completedCount >= totalCases) {
       console.info(
         '[on-trajectory-complete] All %d test cases done for run %s, triggering finalize',

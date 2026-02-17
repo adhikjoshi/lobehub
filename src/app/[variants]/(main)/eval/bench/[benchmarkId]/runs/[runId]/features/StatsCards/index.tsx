@@ -11,6 +11,7 @@ interface StatsCardsProps {
     averageScore?: number;
     duration?: number;
     totalCost?: number;
+    totalDuration?: number;
     totalTokens?: number;
     failedCases?: number;
     passRate?: number;
@@ -53,8 +54,8 @@ const StatsCards = memo<StatsCardsProps>(({ metrics }) => {
       icon: Clock,
       label: t('run.metrics.duration'),
       subtitle:
-        metrics?.duration !== undefined
-          ? `${(metrics.duration / 1000).toFixed(1)}s total`
+        metrics?.totalDuration !== undefined
+          ? `${t('run.metrics.totalDuration')} ${formatDuration(metrics.totalDuration)}`
           : undefined,
       value: metrics?.duration !== undefined ? formatDuration(metrics.duration) : '-',
     },

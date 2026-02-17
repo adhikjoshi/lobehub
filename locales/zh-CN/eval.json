@@ -226,6 +226,7 @@
   "run.metrics.duration": "耗时",
   "run.metrics.passRate": "通过率",
   "run.metrics.tokens": "Tokens",
+  "run.metrics.totalDuration": "累计",
   "run.pending.hint": "评测已进入运行队列，等待启动中...",
   "run.running.hint": "评测进行中，结果即将呈现...",
   "run.status.aborted": "已终止",

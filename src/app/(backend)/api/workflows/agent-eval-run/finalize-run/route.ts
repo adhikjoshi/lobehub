@@ -206,15 +206,21 @@ export const { POST } = serve<FinalizeRunPayload>(
         rubricScores[rubricId] = acc.count > 0 ? acc.sum / acc.count : 0;
       }
 
+      // Wall-clock duration: from when the run started (updatedAt = set to 'running') to now
+      const wallClockDuration = run.updatedAt
+        ? Date.now() - new Date(run.updatedAt).getTime()
+        : undefined;
+
       return {
         averageScore: totalCases > 0 ? totalScore / totalCases : 0,
-        duration: totalDuration || undefined,
+        duration: wallClockDuration || undefined,
         failedCases,
         passRate: totalCases > 0 ? passedCases / totalCases : 0,
         passedCases,
         rubricScores,
         totalCases,
         totalCost: totalCost || undefined,
+        totalDuration: totalDuration || undefined,
         totalTokens: totalTokens || undefined,
       } satisfies EvalRunMetrics;
     });

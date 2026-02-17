@@ -80,6 +80,7 @@ export interface EvalRunConfig {
 export interface EvalRunMetrics {
   [key: string]: unknown;
   averageScore: number;
+  completedCases?: number;
   duration?: number;
   failedCases: number;
   passedCases: number;
@@ -87,6 +88,7 @@ export interface EvalRunMetrics {
   rubricScores?: Record<string, number>;
   totalCases: number;
   totalCost?: number;
+  totalDuration?: number;
   totalTokens?: number;
 }
 

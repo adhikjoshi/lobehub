@@ -1,7 +1,7 @@
 'use client';
 
 import { Flexbox } from '@lobehub/ui';
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { runSelectors, useEvalStore } from '@/store/eval';
@@ -28,10 +28,23 @@ const CaseDetail = memo(() => {
     }
   }, [runResults, caseId]);
 
+  const { prevCaseId, nextCaseId } = useMemo(() => {
+    if (!runResults?.results || !caseId) return {};
+    const results = runResults.results;
+    const currentIndex = results.findIndex((r: any) => r.testCaseId === caseId);
+    if (currentIndex < 0) return {};
+    return {
+      nextCaseId:
+        currentIndex < results.length - 1 ? results[currentIndex + 1].testCaseId : undefined,
+      prevCaseId: currentIndex > 0 ? results[currentIndex - 1].testCaseId : undefined,
+    };
+  }, [runResults, caseId]);
+
   if (!caseResult) return null;
 
   const topicId = caseResult.topicId;
   const agentId = caseResult.topic?.agentId;
+  const basePath = `/eval/bench/${benchmarkId}/runs/${runId}/cases`;
 
   return (
     <Flexbox height="100%" style={{ overflow: 'hidden' }}>
@@ -41,6 +54,8 @@ const CaseDetail = memo(() => {
         passed={caseResult.passed}
         runName={runDetail?.name || runId!.slice(0, 8)}
         onBack={() => navigate(`/eval/bench/${benchmarkId}/runs/${runId}`)}
+        onNext={nextCaseId ? () => navigate(`${basePath}/${nextCaseId}`) : undefined}
+        onPrev={prevCaseId ? () => navigate(`${basePath}/${prevCaseId}`) : undefined}
       />
       <Flexbox horizontal flex={1} style={{ overflow: 'hidden' }}>
         {topicId && agentId ? (

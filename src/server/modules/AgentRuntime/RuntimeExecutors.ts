@@ -24,8 +24,8 @@ const timing = debug('lobe-server:agent-runtime:timing');
 
 // Tool pricing configuration (USD per call)
 const TOOL_PRICING: Record<string, number> = {
-  'lobe-web-browsing/craw': 0.002,
-  'lobe-web-browsing/search': 0.001,
+  'lobe-web-browsing/craw': 0,
+  'lobe-web-browsing/search': 0,
 };
 
 export interface RuntimeExecutorContext {
@@ -332,10 +332,10 @@ export const createRuntimeExecutors = (
       await streamManager.publishStreamEvent(operationId, {
         data: {
           finalContent: content,
-          grounding: grounding,
+          grounding,
           imageList: imageList.length > 0 ? imageList : undefined,
           reasoning: thinkingContent || undefined,
-          toolsCalling: toolsCalling,
+          toolsCalling,
           usage: currentStepUsage,
         },
         stepIndex,
@@ -417,7 +417,7 @@ export const createRuntimeExecutors = (
             // Pass assistant message ID as parentMessageId for tool calls
             parentMessageId: assistantMessageItem.id,
             result: { content, tool_calls },
-            toolsCalling: toolsCalling,
+            toolsCalling,
           } as GeneralAgentCallLLMResultPayload,
           phase: 'llm_result',
           session: {
@@ -608,7 +608,7 @@ export const createRuntimeExecutors = (
       });
 
       events.push({
-        error: error,
+        error,
         type: 'error',
       });
 

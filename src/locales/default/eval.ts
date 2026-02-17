@@ -243,6 +243,7 @@ export default {
   'run.metrics.duration': 'Duration',
   'run.metrics.passRate': 'Pass Rate',
   'run.metrics.tokens': 'Tokens',
+  'run.metrics.totalDuration': 'Cumulative',
 
   'sidebar.benchmarks': 'Benchmarks',
   'sidebar.dashboard': 'Dashboard',

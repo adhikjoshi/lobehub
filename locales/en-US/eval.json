@@ -226,6 +226,7 @@
   "run.metrics.duration": "Duration",
   "run.metrics.passRate": "Pass Rate",
   "run.metrics.tokens": "Tokens",
+  "run.metrics.totalDuration": "Cumulative",
   "run.pending.hint": "Evaluation is queued, waiting to start...",
   "run.running.hint": "Evaluation is running, results will appear shortly...",
   "run.status.aborted": "Aborted",
