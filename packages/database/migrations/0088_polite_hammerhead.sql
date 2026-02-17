@@ -1,1 +1,0 @@
-ALTER TABLE "agent_eval_run_topics" ADD COLUMN "status" text;

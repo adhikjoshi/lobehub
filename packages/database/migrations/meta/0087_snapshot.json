@@ -6,7 +6,7 @@
   },
   "dialect": "postgresql",
   "enums": {},
-  "id": "7e78da7e-1bca-42e8-80c5-9dc83db6046d",
+  "id": "0b46559f-859a-4486-8e79-a06f49252b14",
   "policies": {},
   "prevId": "3943fa84-7a45-4c97-acc4-0d917323e01a",
   "roles": {},
@@ -1139,6 +1139,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "score": {
           "name": "score",
