@@ -20,7 +20,7 @@ import { MessageModel } from '@/database/models/message';
 import { PluginModel } from '@/database/models/plugin';
 import { ThreadModel } from '@/database/models/thread';
 import { TopicModel } from '@/database/models/topic';
-import { type ServerAgentToolsContext } from '@/server/modules/Mecha';
+import { type EvalContext, type ServerAgentToolsContext } from '@/server/modules/Mecha';
 import { createServerAgentToolsEngine, serverMessagesEngine } from '@/server/modules/Mecha';
 import { AgentService } from '@/server/services/agent';
 import { AgentRuntimeService } from '@/server/services/agentRuntime';
@@ -69,6 +69,8 @@ interface InternalExecAgentParams extends ExecAgentParams {
   };
   /** Cron job ID that triggered this execution (if trigger is 'cron') */
   cronJobId?: string;
+  /** Eval context for injecting environment prompts into system message */
+  evalContext?: EvalContext;
   /** Step lifecycle callbacks for operation tracking (server-side only) */
   stepCallbacks?: StepLifecycleCallbacks;
   /** Topic creation trigger source ('cron' | 'chat' | 'api') */
@@ -139,6 +141,7 @@ export class AiAgentService {
       stepCallbacks,
       trigger,
       cronJobId,
+      evalContext,
       userInterventionConfig,
       completionWebhook,
     } = params;
@@ -337,6 +340,7 @@ export class AiAgentService {
         isCanUseVision: () => modelInfo?.abilities?.vision ?? true,
       },
       enableHistoryCount: agentConfig.chatConfig?.enableHistoryCount ?? undefined,
+      evalContext,
       historyCount: agentConfig.chatConfig?.historyCount ?? undefined,
       knowledge: {
         fileContents: agentConfig.files

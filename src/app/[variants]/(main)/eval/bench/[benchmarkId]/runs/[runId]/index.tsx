@@ -1,7 +1,7 @@
 'use client';
 
 import { Flexbox } from '@lobehub/ui';
-import { Card, Typography } from 'antd';
+import { Card, Progress, Typography } from 'antd';
 import { memo, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
@@ -50,6 +50,12 @@ const RunDetail = memo(() => {
     runDetail.status === 'failed' ||
     runDetail.status === 'aborted';
 
+  const metrics = runDetail.metrics;
+  const completedCases = metrics?.completedCases ?? 0;
+  const totalCases = metrics?.totalCases ?? 0;
+  const progress = totalCases > 0 ? Math.round((completedCases / totalCases) * 100) : 0;
+  const showProgress = totalCases > 0 && progress < 100;
+
   return (
     <Flexbox gap={24} padding={24} style={{ margin: '0 auto', maxWidth: 1200, width: '100%' }}>
       <RunHeader benchmarkId={benchmarkId!} hideStart={!hasResults} run={runDetail} />
@@ -75,6 +81,25 @@ const RunDetail = memo(() => {
       {hasResults ? (
         <Card
           styles={{ body: { padding: 0 }, header: { padding: '12px 20px' } }}
+          extra={
+            showProgress ? (
+              <Flexbox horizontal align="center" gap={8}>
+                <Typography.Text style={{ fontSize: 12, whiteSpace: 'nowrap' }} type="secondary">
+                  {completedCases}/{totalCases} {t('run.detail.progressCases')}
+                </Typography.Text>
+                <Progress
+                  percent={progress}
+                  showInfo={false}
+                  size="small"
+                  status={isActive ? 'active' : undefined}
+                  style={{ margin: 0, width: 120 }}
+                />
+                <Typography.Text style={{ fontSize: 12 }} type="secondary">
+                  {progress}%
+                </Typography.Text>
+              </Flexbox>
+            ) : undefined
+          }
           title={
             <Typography.Text strong style={{ fontSize: 14 }}>
               {t('run.detail.caseResults')}

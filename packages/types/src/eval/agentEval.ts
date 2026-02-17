@@ -7,6 +7,7 @@ export type { RubricType as EvalMode } from './rubric';
 
 export interface EvalConfig {
   [key: string]: unknown;
+  envPrompt?: string;
   judgePrompt?: string;
 }
 

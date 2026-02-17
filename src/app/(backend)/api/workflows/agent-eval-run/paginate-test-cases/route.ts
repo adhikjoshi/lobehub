@@ -150,10 +150,6 @@ export const { POST } = serve<PaginateTestCasesPayload>(
     };
   },
   {
-    flowControl: {
-      key: 'agent-eval-run.paginate-test-cases',
-      parallelism: 20,
-      ratePerSecond: 5,
-    },
+    flowControl: { key: 'agent-eval-run.paginate-test-cases', parallelism: 200, rate: 5 },
   },
 );

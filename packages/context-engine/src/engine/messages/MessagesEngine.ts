@@ -1,4 +1,3 @@
-/* eslint-disable sort-keys-fix/sort-keys-fix */
 import debug from 'debug';
 
 import type { OpenAIChatMessage } from '@/types/index';
@@ -23,6 +22,7 @@ import {
 } from '../../processors';
 import {
   AgentBuilderContextInjector,
+  EvalContextInjector,
   GroupAgentBuilderContextInjector,
   GroupContextInjector,
   GTDPlanInjector,
@@ -123,6 +123,7 @@ export class MessagesEngine {
       variableGenerators,
       fileContext,
       agentBuilderContext,
+      evalContext,
       groupAgentBuilderContext,
       agentGroup,
       gtd,
@@ -151,6 +152,9 @@ export class MessagesEngine {
 
       // 1. System role injection (agent's system role)
       new SystemRoleInjector({ systemRole }),
+
+      // 1b. Eval context injection (appends envPrompt to system message)
+      new EvalContextInjector({ enabled: !!evalContext?.envPrompt, evalContext }),
 
       // =============================================
       // Phase 2: First User Message Context Injection

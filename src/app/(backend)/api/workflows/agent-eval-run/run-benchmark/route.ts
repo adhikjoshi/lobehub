@@ -123,10 +123,6 @@ export const { POST } = serve<RunBenchmarkPayload>(
     };
   },
   {
-    flowControl: {
-      key: 'agent-eval-run.process-run',
-      parallelism: 1,
-      ratePerSecond: 1,
-    },
+    flowControl: { key: 'agent-eval-run.process-run', parallelism: 100, rate: 1 },
   },
 );

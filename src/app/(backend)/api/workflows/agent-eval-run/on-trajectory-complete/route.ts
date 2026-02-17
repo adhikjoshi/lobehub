@@ -1,8 +1,8 @@
 import debug from 'debug';
 import { NextResponse } from 'next/server';
 
-import { AgentEvalRunModel, AgentEvalRunTopicModel } from '@/database/models/agentEval';
 import { getServerDB } from '@/database/server';
+import { AgentEvalRunService } from '@/server/services/agentEvalRun';
 import {
   AgentEvalRunWorkflow,
   type OnTrajectoryCompletePayload,
@@ -53,62 +53,19 @@ export async function POST(req: Request) {
     );
 
     const db = await getServerDB();
-    const runTopicModel = new AgentEvalRunTopicModel(db, userId);
+    const service = new AgentEvalRunService(db, userId);
 
-    // Write runtime data to RunTopic
-    const runTopic = await runTopicModel.findByRunAndTestCase(runId, testCaseId);
-    if (runTopic) {
-      await runTopicModel.updateByRunAndTopic(runTopic.runId, runTopic.topicId, {
-        evalResult: {
-          ...runTopic.evalResult,
-          completionReason: reason,
-          cost,
-          duration,
-          rubricScores: runTopic.evalResult?.rubricScores ?? [],
-          steps,
-          totalTokens,
-        },
-      });
-      log('Updated RunTopic runtime data: runId=%s testCaseId=%s', runId, testCaseId);
-    }
-
-    // Get run to read totalCases
-    const runModel = new AgentEvalRunModel(db, userId);
-    const run = await runModel.findById(runId);
-    if (!run) {
-      return NextResponse.json({ error: 'Run not found' }, { status: 404 });
-    }
-
-    const totalCases = run.metrics?.totalCases;
-    if (!totalCases) {
-      return NextResponse.json({ message: 'No totalCases metric, skipping completion check' });
-    }
-
-    // Count RunTopics that have actually completed (have completionReason from webhook)
-    const allTopics = await runTopicModel.findByRunId(runId);
-    const completedCount = allTopics.filter(
-      (t) => t.evalResult && 'completionReason' in t.evalResult,
-    ).length;
-
-    log(
-      'Completion check: %d/%d (total RunTopics: %d)',
-      completedCount,
-      totalCases,
-      allTopics.length,
-    );
-
-    // Update run metrics with completedCases for real-time progress tracking
-    await runModel.update(runId, {
-      metrics: {
-        ...run.metrics,
-        completedCases: completedCount,
-      },
+    const { allDone, completedCount } = await service.recordTrajectoryCompletion({
+      runId,
+      telemetry: { completionReason: reason, cost, duration, steps, totalTokens },
+      testCaseId,
     });
 
-    if (completedCount >= totalCases) {
+    log('Completion check: %d completed, allDone=%s', completedCount, allDone);
+
+    if (allDone) {
       console.info(
-        '[on-trajectory-complete] All %d test cases done for run %s, triggering finalize',
-        totalCases,
+        '[on-trajectory-complete] All test cases done for run %s, triggering finalize',
         runId,
       );
       await AgentEvalRunWorkflow.triggerFinalizeRun({ runId, userId });

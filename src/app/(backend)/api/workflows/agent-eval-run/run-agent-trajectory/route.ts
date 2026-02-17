@@ -2,6 +2,7 @@ import { serve } from '@upstash/workflow/nextjs';
 import debug from 'debug';
 
 import {
+  AgentEvalDatasetModel,
   AgentEvalRunModel,
   AgentEvalRunTopicModel,
   AgentEvalTestCaseModel,
@@ -54,6 +55,14 @@ export const { POST } = serve<RunAgentTrajectoryPayload>(
       return { error: 'Test case not found', success: false };
     }
 
+    // Get dataset for evalConfig (envPrompt)
+    const dataset = run.datasetId
+      ? await context.run('agent-eval-run:get-dataset', async () => {
+          const datasetModel = new AgentEvalDatasetModel(db, userId);
+          return datasetModel.findById(run.datasetId!);
+        })
+      : null;
+
     // Create topic for this attempt
     const topic = await context.run('agent-eval-run:create-topic', async () => {
       const topicModel = new TopicModel(db, userId);
@@ -85,6 +94,8 @@ export const { POST } = serve<RunAgentTrajectoryPayload>(
         appEnv.APP_URL,
       ).toString();
 
+      const envPrompt = dataset?.evalConfig?.envPrompt;
+
       const result = await aiAgentService.execAgent({
         agentId: run.targetAgentId ?? undefined,
         appContext: {
@@ -95,6 +106,7 @@ export const { POST } = serve<RunAgentTrajectoryPayload>(
           body: { runId, testCaseId, userId },
           url: webhookUrl,
         },
+        ...(envPrompt && { evalContext: { envPrompt } }),
         prompt: testCase.content.input || '',
         userInterventionConfig: { approvalMode: 'headless' },
       });
@@ -114,7 +126,7 @@ export const { POST } = serve<RunAgentTrajectoryPayload>(
   {
     flowControl: {
       key: 'agent-eval-run.run-agent-trajectory',
-      parallelism: 10,
+      parallelism: 100,
       ratePerSecond: 10,
     },
   },

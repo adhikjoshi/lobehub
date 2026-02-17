@@ -3,7 +3,7 @@
 import { SESSION_CHAT_URL } from '@lobechat/const';
 import type { AgentEvalRunDetail } from '@lobechat/types';
 import { ActionIcon, Avatar, Flexbox } from '@lobehub/ui';
-import { App, Button, Card, Progress, Typography } from 'antd';
+import { App, Button, Card, Typography } from 'antd';
 import { createStyles } from 'antd-style';
 import { ArrowLeft, ChevronDown, ChevronUp, Pencil, Play, Square, Trash2 } from 'lucide-react';
 import { memo, useState } from 'react';
@@ -87,14 +87,6 @@ const useStyles = createStyles(({ css, token }) => ({
     font-family: monospace;
     font-size: 12px;
   `,
-  progressInfo: css`
-    margin-block-end: 6px;
-    font-size: 12px;
-    color: ${token.colorTextTertiary};
-  `,
-  progressSection: css`
-    margin-block-end: 16px;
-  `,
   separator: css`
     color: ${token.colorBorder};
   `,
@@ -128,11 +120,6 @@ const RunHeader = memo<RunHeaderProps>(({ run, benchmarkId, hideStart }) => {
   const agentAvatar = snapshot?.avatar || run.targetAgent?.avatar;
   const agentModel = snapshot?.model || run.targetAgent?.model;
   const agentProvider = snapshot?.provider || run.targetAgent?.provider;
-
-  const { metrics } = run;
-  const completedCases = metrics?.completedCases ?? 0;
-  const progress =
-    metrics && metrics.totalCases > 0 ? Math.round((completedCases / metrics.totalCases) * 100) : 0;
 
   const handleAbort = () => {
     modal.confirm({
@@ -284,30 +271,6 @@ const RunHeader = memo<RunHeaderProps>(({ run, benchmarkId, hideStart }) => {
             />
           </Flexbox>
         </Flexbox>
-
-        {/* Progress bar — hide when complete */}
-        {metrics && metrics.totalCases > 0 && progress < 100 && (
-          <div className={styles.progressSection}>
-            <Flexbox
-              horizontal
-              align="center"
-              className={styles.progressInfo}
-              justify="space-between"
-            >
-              <span>
-                {t('run.detail.progress')}: {completedCases}/{metrics.totalCases}{' '}
-                {t('run.detail.progressCases')}
-              </span>
-              <span>{progress}%</span>
-            </Flexbox>
-            <Progress
-              percent={progress}
-              showInfo={false}
-              size="small"
-              status={isActive ? 'active' : undefined}
-            />
-          </div>
-        )}
 
         {/* Collapsible config */}
         <button className={styles.configToggle} onClick={() => setShowConfig(!showConfig)}>

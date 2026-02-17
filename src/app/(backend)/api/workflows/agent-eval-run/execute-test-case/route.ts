@@ -65,7 +65,7 @@ export const { POST } = serve<ExecuteTestCasePayload>(
   {
     flowControl: {
       key: 'agent-eval-run.execute-test-case',
-      parallelism: 20,
+      parallelism: 200,
       ratePerSecond: 5,
     },
   },
