@@ -3,6 +3,11 @@ import Ajv from 'ajv';
 
 import { normalize } from './normalize';
 
+export interface MatchContext {
+  generateObject?: (payload: any) => Promise<any>;
+  judgeModel?: string;
+}
+
 export interface MatchResult {
   passed: boolean;
   reason?: string;
@@ -12,11 +17,11 @@ export interface MatchResult {
 /**
  * Run a single rubric matcher against actual vs expected
  */
-export const match = (
-  actual: string,
-  expected: string | undefined,
-  rubric: EvalBenchmarkRubric,
-): MatchResult => {
+export const match = async (
+  params: { actual: string; expected: string | undefined; rubric: EvalBenchmarkRubric },
+  context?: MatchContext,
+): Promise<MatchResult> => {
+  const { actual, expected, rubric } = params;
   const { type, config } = rubric;
 
   switch (type) {

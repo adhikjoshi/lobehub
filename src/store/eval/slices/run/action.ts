@@ -33,8 +33,8 @@ export interface RunAction {
     name?: string;
     targetAgentId?: string | null;
   }) => Promise<any>;
-  useFetchRunDetail: (id: string) => SWRResponse;
-  useFetchRunResults: (id: string) => SWRResponse;
+  useFetchRunDetail: (id: string, config?: { refreshInterval?: number }) => SWRResponse;
+  useFetchRunResults: (id: string, config?: { refreshInterval?: number }) => SWRResponse;
   useFetchRuns: (datasetId?: string) => SWRResponse;
 }
 
@@ -125,11 +125,12 @@ export const createRunSlice: StateCreator<
     return result;
   },
 
-  useFetchRunDetail: (id) => {
+  useFetchRunDetail: (id, config) => {
     return useClientDataSWR(
       id ? [FETCH_RUN_DETAIL_KEY, id] : null,
       () => agentEvalService.getRunDetails(id),
       {
+        ...config,
         onSuccess: (data: any) => {
           get().internal_dispatchRunDetail({
             id,
@@ -142,11 +143,12 @@ export const createRunSlice: StateCreator<
     );
   },
 
-  useFetchRunResults: (id) => {
+  useFetchRunResults: (id, config) => {
     return useClientDataSWR(
       id ? [FETCH_RUN_RESULTS_KEY, id] : null,
       () => agentEvalService.getRunResults(id),
       {
+        ...config,
         onSuccess: (data: any) => {
           set(
             (state) => ({

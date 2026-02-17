@@ -83,6 +83,7 @@ export interface EvalRunMetrics {
   averageScore: number;
   completedCases?: number;
   duration?: number;
+  errorCases?: number;
   failedCases: number;
   passedCases: number;
   passRate: number;

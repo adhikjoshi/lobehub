@@ -233,6 +233,10 @@ export const agentEvalRunTopics = pgTable(
       .references(() => agentEvalTestCases.id, { onDelete: 'cascade' })
       .notNull(),
 
+    status: text('status', {
+      enum: ['pending', 'passed', 'failed', 'error'],
+    }),
+
     score: real('score'),
     passed: boolean('passed'),
     evalResult: jsonb('eval_result').$type<EvalRunTopicResult>(),

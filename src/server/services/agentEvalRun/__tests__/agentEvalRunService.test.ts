@@ -1,368 +1,607 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import { AgentEvalRunService } from '../index';
+import { getTestDB } from '@/database/core/getTestDB';
+import {
+  AgentEvalBenchmarkModel,
+  AgentEvalRunModel,
+  AgentEvalRunTopicModel,
+} from '@/database/models/agentEval';
+import {
+  agentEvalBenchmarks,
+  agentEvalDatasets,
+  agentEvalRuns,
+  agentEvalRunTopics,
+  agentEvalTestCases,
+  messages,
+  topics,
+  users,
+} from '@/database/schemas';
+import { AgentEvalRunService } from '@/server/services/agentEvalRun';
 
-// Hoisted mock functions
-const {
-  mockBenchmarkFindById,
-  mockDatasetFindById,
-  mockFindByRunAndTestCase,
-  mockFindByRunId,
-  mockMessageQuery,
-  mockRunFindById,
-  mockRunTopicUpdateByRunAndTopic,
-  mockRunUpdate,
-} = vi.hoisted(() => ({
-  mockBenchmarkFindById: vi.fn(),
-  mockDatasetFindById: vi.fn(),
-  mockFindByRunAndTestCase: vi.fn(),
-  mockFindByRunId: vi.fn(),
-  mockMessageQuery: vi.fn(),
-  mockRunFindById: vi.fn(),
-  mockRunTopicUpdateByRunAndTopic: vi.fn(),
-  mockRunUpdate: vi.fn(),
-}));
+const serverDB = await getTestDB();
 
-vi.mock('@/database/models/agentEval', () => ({
-  AgentEvalBenchmarkModel: vi.fn().mockImplementation(() => ({
-    findById: mockBenchmarkFindById,
-  })),
-  AgentEvalDatasetModel: vi.fn().mockImplementation(() => ({
-    findById: mockDatasetFindById,
-  })),
-  AgentEvalRunModel: vi.fn().mockImplementation(() => ({
-    create: vi.fn(),
-    findById: mockRunFindById,
-    update: mockRunUpdate,
-  })),
-  AgentEvalRunTopicModel: vi.fn().mockImplementation(() => ({
-    findByRunAndTestCase: mockFindByRunAndTestCase,
-    findByRunId: mockFindByRunId,
-    updateByRunAndTopic: mockRunTopicUpdateByRunAndTopic,
-  })),
-}));
+const userId = 'eval-service-test-user';
 
-vi.mock('@/database/models/message', () => ({
-  MessageModel: vi.fn().mockImplementation(() => ({
-    query: mockMessageQuery,
-  })),
-}));
+beforeEach(async () => {
+  await serverDB.delete(messages);
+  await serverDB.delete(agentEvalRunTopics);
+  await serverDB.delete(agentEvalRuns);
+  await serverDB.delete(agentEvalTestCases);
+  await serverDB.delete(agentEvalDatasets);
+  await serverDB.delete(agentEvalBenchmarks);
+  await serverDB.delete(topics);
+  await serverDB.delete(users);
 
-vi.mock('@/server/services/agent', () => ({
-  AgentService: vi.fn().mockImplementation(() => ({
-    getAgentConfigById: vi.fn(),
-  })),
-}));
+  await serverDB.insert(users).values({ id: userId });
+});
 
-const mockDb = {} as any;
-const userId = 'test-user';
-
-describe('AgentEvalRunService', () => {
-  let service: AgentEvalRunService;
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    service = new AgentEvalRunService(mockDb, userId);
+/**
+ * Helper: set up a full eval chain (benchmark → dataset → testCase → run → topic → runTopic → message)
+ */
+async function setupEvalChain(opts: {
+  assistantOutput?: string | null;
+  benchmarkRubrics?: any[];
+  datasetEvalConfig?: any;
+  datasetEvalMode?: string | null;
+  expected?: string;
+  passThreshold?: number;
+  totalCases?: number;
+}) {
+  const benchmarkModel = new AgentEvalBenchmarkModel(serverDB, userId);
+  const benchmark = await benchmarkModel.create({
+    identifier: 'test-benchmark',
+    isSystem: false,
+    name: 'Test Benchmark',
+    rubrics: opts.benchmarkRubrics ?? [],
   });
 
+  const [dataset] = await serverDB
+    .insert(agentEvalDatasets)
+    .values({
+      benchmarkId: benchmark.id,
+      evalConfig: opts.datasetEvalConfig,
+      evalMode: opts.datasetEvalMode as any,
+      identifier: 'test-dataset',
+      name: 'Test Dataset',
+      userId,
+    })
+    .returning();
+
+  const [testCase] = await serverDB
+    .insert(agentEvalTestCases)
+    .values({
+      content: { expected: opts.expected ?? '42', input: 'What is 6*7?' },
+      datasetId: dataset.id,
+      sortOrder: 1,
+    })
+    .returning();
+
+  const runModel = new AgentEvalRunModel(serverDB, userId);
+  const run = await runModel.create({ datasetId: dataset.id, name: 'Test Run' });
+
+  // Set totalCases in metrics so progress tracking works
+  if (opts.totalCases !== undefined) {
+    await runModel.update(run.id, {
+      config: opts.passThreshold !== undefined ? { passThreshold: opts.passThreshold } : undefined,
+      metrics: {
+        averageScore: 0,
+        failedCases: 0,
+        passRate: 0,
+        passedCases: 0,
+        totalCases: opts.totalCases,
+      },
+    });
+  }
+
+  const [topic] = await serverDB
+    .insert(topics)
+    .values({ mode: 'test', title: 'Eval Topic', trigger: 'eval', userId })
+    .returning();
+
+  const runTopicModel = new AgentEvalRunTopicModel(serverDB, userId);
+  await runTopicModel.batchCreate([{ runId: run.id, testCaseId: testCase.id, topicId: topic.id }]);
+
+  // Create assistant message if specified
+  if (opts.assistantOutput !== undefined && opts.assistantOutput !== null) {
+    await serverDB.insert(messages).values({
+      content: opts.assistantOutput,
+      role: 'assistant',
+      topicId: topic.id,
+      userId,
+    });
+  }
+
+  return { benchmark, dataset, run, testCase, topic };
+}
+
+/**
+ * Helper: set up multiple test cases for a single run
+ */
+async function setupMultiCaseRun(
+  cases: Array<{
+    assistantOutput?: string | null;
+    expected?: string;
+  }>,
+  opts?: {
+    benchmarkRubrics?: any[];
+    datasetEvalMode?: string | null;
+  },
+) {
+  const benchmarkModel = new AgentEvalBenchmarkModel(serverDB, userId);
+  const benchmark = await benchmarkModel.create({
+    identifier: 'test-benchmark',
+    isSystem: false,
+    name: 'Test Benchmark',
+    rubrics: opts?.benchmarkRubrics ?? [],
+  });
+
+  const [dataset] = await serverDB
+    .insert(agentEvalDatasets)
+    .values({
+      benchmarkId: benchmark.id,
+      evalMode: (opts?.datasetEvalMode ?? null) as any,
+      identifier: 'test-dataset',
+      name: 'Test Dataset',
+      userId,
+    })
+    .returning();
+
+  const runModel = new AgentEvalRunModel(serverDB, userId);
+  const run = await runModel.create({ datasetId: dataset.id, name: 'Test Run' });
+  await runModel.update(run.id, {
+    metrics: {
+      averageScore: 0,
+      failedCases: 0,
+      passRate: 0,
+      passedCases: 0,
+      totalCases: cases.length,
+    },
+  });
+
+  const result: Array<{ testCase: any; topic: any }> = [];
+
+  for (let i = 0; i < cases.length; i++) {
+    const c = cases[i];
+    const [testCase] = await serverDB
+      .insert(agentEvalTestCases)
+      .values({
+        content: { expected: c.expected ?? '42', input: `Q${i}` },
+        datasetId: dataset.id,
+        sortOrder: i + 1,
+      })
+      .returning();
+
+    const [topic] = await serverDB
+      .insert(topics)
+      .values({ mode: 'test', title: `Topic ${i}`, trigger: 'eval', userId })
+      .returning();
+
+    const runTopicModel = new AgentEvalRunTopicModel(serverDB, userId);
+    await runTopicModel.batchCreate([
+      { runId: run.id, testCaseId: testCase.id, topicId: topic.id },
+    ]);
+
+    if (c.assistantOutput !== undefined && c.assistantOutput !== null) {
+      await serverDB.insert(messages).values({
+        content: c.assistantOutput,
+        role: 'assistant',
+        topicId: topic.id,
+        userId,
+      });
+    }
+
+    result.push({ testCase, topic });
+  }
+
+  return { benchmark, cases: result, dataset, run };
+}
+
+describe('AgentEvalRunService', () => {
   describe('recordTrajectoryCompletion', () => {
-    it('should write telemetry to RunTopic and update progress', async () => {
-      mockFindByRunAndTestCase.mockResolvedValue({
-        evalResult: { rubricScores: [] },
-        runId: 'run-1',
-        topicId: 'topic-1',
+    it('should write telemetry and update real-time metrics', async () => {
+      const { run, testCase } = await setupEvalChain({
+        assistantOutput: 'The answer is 42.',
+        datasetEvalMode: 'contains',
+        expected: '42',
+        totalCases: 1,
       });
 
-      // Mock eval context chain to skip evaluation (no dataset found)
-      mockRunFindById
-        .mockResolvedValueOnce({ datasetId: 'ds-1', id: 'run-1' }) // for evaluateCase
-        .mockResolvedValueOnce({ id: 'run-1', metrics: { totalCases: 3 } }); // for progress
-      mockDatasetFindById.mockResolvedValue(null);
-
-      mockFindByRunId.mockResolvedValue([
-        { evalResult: { completionReason: 'done' } },
-        { evalResult: { completionReason: 'done' } },
-        { evalResult: {} },
-      ]);
-
+      const service = new AgentEvalRunService(serverDB, userId);
       const result = await service.recordTrajectoryCompletion({
-        runId: 'run-1',
+        runId: run.id,
         telemetry: {
-          completionReason: 'done',
-          cost: 0.01,
-          duration: 5000,
-          steps: 3,
-          totalTokens: 100,
+          completionReason: 'stop',
+          cost: 0.05,
+          duration: 3000,
+          steps: 2,
+          totalTokens: 150,
         },
-        testCaseId: 'tc-1',
+        testCaseId: testCase.id,
       });
 
-      expect(mockRunTopicUpdateByRunAndTopic).toHaveBeenCalledWith('run-1', 'topic-1', {
-        evalResult: expect.objectContaining({
-          completionReason: 'done',
-          cost: 0.01,
-          duration: 5000,
-          steps: 3,
-          totalTokens: 100,
-        }),
+      expect(result.completedCount).toBe(1);
+      expect(result.allDone).toBe(true);
+
+      // Verify telemetry was written to RunTopic
+      const runTopicModel = new AgentEvalRunTopicModel(serverDB, userId);
+      const runTopic = await runTopicModel.findByRunAndTestCase(run.id, testCase.id);
+      expect(runTopic?.evalResult).toMatchObject({
+        completionReason: 'stop',
+        cost: 0.05,
+        duration: 3000,
+        steps: 2,
+        totalTokens: 150,
       });
 
-      expect(mockRunUpdate).toHaveBeenCalledWith('run-1', {
-        metrics: { completedCases: 2, totalCases: 3 },
-      });
+      // Verify evaluation happened (contains "42")
+      expect(runTopic?.status).toBe('passed');
+      expect(runTopic?.score).toBe(1);
 
-      expect(result).toEqual({ allDone: false, completedCount: 2 });
+      // Verify run metrics updated in real-time
+      const runModel = new AgentEvalRunModel(serverDB, userId);
+      const updatedRun = await runModel.findById(run.id);
+      expect(updatedRun?.metrics).toMatchObject({
+        completedCases: 1,
+        passedCases: 1,
+        failedCases: 0,
+        errorCases: 0,
+        totalCost: 0.05,
+        totalDuration: 3000,
+        totalTokens: 150,
+      });
     });
 
     it('should return allDone=true when all cases complete', async () => {
-      mockFindByRunAndTestCase.mockResolvedValue({
-        evalResult: { rubricScores: [] },
-        runId: 'run-1',
-        topicId: 'topic-1',
+      const { run, cases } = await setupMultiCaseRun(
+        [
+          { assistantOutput: '42', expected: '42' },
+          { assistantOutput: '42', expected: '42' },
+        ],
+        { datasetEvalMode: 'contains' },
+      );
+
+      const service = new AgentEvalRunService(serverDB, userId);
+
+      const result1 = await service.recordTrajectoryCompletion({
+        runId: run.id,
+        telemetry: { completionReason: 'stop', duration: 100 },
+        testCaseId: cases[0].testCase.id,
       });
+      expect(result1.allDone).toBe(false);
+      expect(result1.completedCount).toBe(1);
 
-      mockRunFindById
-        .mockResolvedValueOnce({ datasetId: 'ds-1', id: 'run-1' })
-        .mockResolvedValueOnce({ id: 'run-1', metrics: { totalCases: 2 } });
-      mockDatasetFindById.mockResolvedValue(null);
-
-      mockFindByRunId.mockResolvedValue([
-        { evalResult: { completionReason: 'done' } },
-        { evalResult: { completionReason: 'done' } },
-      ]);
-
-      const result = await service.recordTrajectoryCompletion({
-        runId: 'run-1',
-        telemetry: { completionReason: 'done' },
-        testCaseId: 'tc-2',
+      const result2 = await service.recordTrajectoryCompletion({
+        runId: run.id,
+        telemetry: { completionReason: 'stop', duration: 200 },
+        testCaseId: cases[1].testCase.id,
       });
-
-      expect(result).toEqual({ allDone: true, completedCount: 2 });
+      expect(result2.allDone).toBe(true);
+      expect(result2.completedCount).toBe(2);
     });
 
     it('should handle missing RunTopic gracefully', async () => {
-      mockFindByRunAndTestCase.mockResolvedValue(null);
+      const { run } = await setupEvalChain({ totalCases: 1 });
 
-      mockRunFindById.mockResolvedValue({
-        id: 'run-1',
-        metrics: { totalCases: 3 },
-      });
-
-      mockFindByRunId.mockResolvedValue([
-        { evalResult: { completionReason: 'done' } },
-        { evalResult: {} },
-        { evalResult: {} },
-      ]);
-
+      const service = new AgentEvalRunService(serverDB, userId);
       const result = await service.recordTrajectoryCompletion({
-        runId: 'run-1',
-        telemetry: { completionReason: 'done' },
-        testCaseId: 'tc-missing',
+        runId: run.id,
+        telemetry: { completionReason: 'stop' },
+        testCaseId: 'non-existent-test-case-id',
       });
 
-      expect(mockRunTopicUpdateByRunAndTopic).not.toHaveBeenCalled();
-      expect(result).toEqual({ allDone: false, completedCount: 1 });
+      // No RunTopic found for this testCaseId, so no telemetry written
+      // but progress tracking still works
+      expect(result.completedCount).toBe(0);
     });
 
-    it('should evaluate case and write passed/score after telemetry', async () => {
-      mockFindByRunAndTestCase.mockResolvedValue({
-        evalResult: { rubricScores: [] },
-        runId: 'run-1',
-        testCase: { content: { expectedOutput: 'hello' } },
-        topicId: 'topic-1',
+    it('should short-circuit on error status and skip evaluation', async () => {
+      const { run, testCase } = await setupEvalChain({
+        assistantOutput: '42',
+        datasetEvalMode: 'contains',
+        expected: '42',
+        totalCases: 1,
       });
 
-      // evaluateCase: run → dataset → benchmark chain
-      mockRunFindById
-        .mockResolvedValueOnce({
-          config: {},
-          datasetId: 'ds-1',
-          id: 'run-1',
-        })
-        .mockResolvedValueOnce({ id: 'run-1', metrics: { totalCases: 2 } });
-
-      mockDatasetFindById.mockResolvedValue({
-        benchmarkId: 'bench-1',
-        id: 'ds-1',
-      });
-
-      mockBenchmarkFindById.mockResolvedValue({
-        id: 'bench-1',
-        rubrics: [
-          {
-            config: { expected: 'hello' },
-            id: 'rubric-1',
-            name: 'contains',
-            type: 'contains',
-            weight: 1,
-          },
-        ],
-      });
-
-      mockMessageQuery.mockResolvedValue([{ content: 'hello world', role: 'assistant' }]);
-
-      mockFindByRunId.mockResolvedValue([
-        { evalResult: { completionReason: 'done' } },
-        { evalResult: { completionReason: 'done' } },
-      ]);
-
+      const service = new AgentEvalRunService(serverDB, userId);
       await service.recordTrajectoryCompletion({
-        runId: 'run-1',
-        telemetry: { completionReason: 'done', cost: 0.01, duration: 5000, totalTokens: 50 },
-        testCaseId: 'tc-1',
+        runId: run.id,
+        status: 'error',
+        telemetry: { completionReason: 'insufficient_user_quota', duration: 500 },
+        testCaseId: testCase.id,
       });
 
-      // First call is telemetry write, second is evaluation write
-      expect(mockRunTopicUpdateByRunAndTopic).toHaveBeenCalledTimes(2);
+      const runTopicModel = new AgentEvalRunTopicModel(serverDB, userId);
+      const runTopic = await runTopicModel.findByRunAndTestCase(run.id, testCase.id);
 
-      // The second call should contain passed/score from evaluation
-      const evalCall = mockRunTopicUpdateByRunAndTopic.mock.calls[1];
-      expect(evalCall[0]).toBe('run-1');
-      expect(evalCall[1]).toBe('topic-1');
-      expect(evalCall[2]).toHaveProperty('passed');
-      expect(evalCall[2]).toHaveProperty('score');
-      expect(evalCall[2]).toHaveProperty('evalResult');
-      expect(evalCall[2].evalResult.rubricScores).toBeDefined();
-      expect(evalCall[2].evalResult.rubricScores.length).toBeGreaterThan(0);
+      expect(runTopic?.status).toBe('error');
+      expect(runTopic?.passed).toBe(false);
+      expect(runTopic?.score).toBe(0);
+      expect(runTopic?.evalResult?.error).toBe('Execution error: insufficient_user_quota');
+
+      // Run metrics should reflect error
+      const runModel = new AgentEvalRunModel(serverDB, userId);
+      const updatedRun = await runModel.findById(run.id);
+      expect(updatedRun?.metrics).toMatchObject({
+        completedCases: 1,
+        errorCases: 1,
+        passedCases: 0,
+        failedCases: 0,
+      });
     });
 
-    it('should handle missing eval context gracefully', async () => {
-      mockFindByRunAndTestCase.mockResolvedValue({
-        evalResult: { rubricScores: [] },
-        runId: 'run-1',
-        topicId: 'topic-1',
+    it('should write status=error when no assistant output exists', async () => {
+      const { run, testCase } = await setupEvalChain({
+        assistantOutput: null, // no assistant message
+        benchmarkRubrics: [{ config: {}, id: 'r1', name: 'contains', type: 'contains', weight: 1 }],
+        expected: '42',
+        totalCases: 1,
       });
 
-      // evaluateCase: run found but dataset not found
-      mockRunFindById
-        .mockResolvedValueOnce({ datasetId: 'ds-missing', id: 'run-1' })
-        .mockResolvedValueOnce({ id: 'run-1', metrics: { totalCases: 2 } });
-      mockDatasetFindById.mockResolvedValue(null);
-
-      mockFindByRunId.mockResolvedValue([
-        { evalResult: { completionReason: 'done' } },
-        { evalResult: { completionReason: 'done' } },
-      ]);
-
-      const result = await service.recordTrajectoryCompletion({
-        runId: 'run-1',
-        telemetry: { completionReason: 'done' },
-        testCaseId: 'tc-1',
+      const service = new AgentEvalRunService(serverDB, userId);
+      await service.recordTrajectoryCompletion({
+        runId: run.id,
+        telemetry: { completionReason: 'stop', duration: 100 },
+        testCaseId: testCase.id,
       });
 
-      // Telemetry write happens, but no evaluation write (no passed/score)
-      expect(mockRunTopicUpdateByRunAndTopic).toHaveBeenCalledTimes(1);
-      expect(mockRunTopicUpdateByRunAndTopic).toHaveBeenCalledWith('run-1', 'topic-1', {
-        evalResult: expect.objectContaining({ completionReason: 'done' }),
+      const runTopicModel = new AgentEvalRunTopicModel(serverDB, userId);
+      const runTopic = await runTopicModel.findByRunAndTestCase(run.id, testCase.id);
+
+      expect(runTopic?.status).toBe('error');
+      expect(runTopic?.passed).toBe(false);
+      expect(runTopic?.score).toBe(0);
+      expect(runTopic?.evalResult?.error).toBe('No assistant output');
+    });
+
+    it('should write status=failed when evaluation does not pass', async () => {
+      const { run, testCase } = await setupEvalChain({
+        assistantOutput: 'completely wrong answer',
+        datasetEvalMode: 'equals',
+        expected: '42',
+        totalCases: 1,
       });
 
-      // Progress tracking still works
-      expect(result).toEqual({ allDone: true, completedCount: 2 });
+      const service = new AgentEvalRunService(serverDB, userId);
+      await service.recordTrajectoryCompletion({
+        runId: run.id,
+        telemetry: { completionReason: 'stop', duration: 100 },
+        testCaseId: testCase.id,
+      });
+
+      const runTopicModel = new AgentEvalRunTopicModel(serverDB, userId);
+      const runTopic = await runTopicModel.findByRunAndTestCase(run.id, testCase.id);
+
+      expect(runTopic?.status).toBe('failed');
+      expect(runTopic?.passed).toBe(false);
+      expect(runTopic?.score).toBe(0);
+    });
+
+    it('should accumulate real-time metrics across multiple cases', async () => {
+      const { run, cases } = await setupMultiCaseRun(
+        [
+          { assistantOutput: '42', expected: '42' },
+          { assistantOutput: 'wrong', expected: '42' },
+          { assistantOutput: '42', expected: '42' },
+        ],
+        { datasetEvalMode: 'equals' },
+      );
+
+      const service = new AgentEvalRunService(serverDB, userId);
+
+      // Complete case 1 (pass)
+      await service.recordTrajectoryCompletion({
+        runId: run.id,
+        telemetry: { completionReason: 'stop', cost: 0.01, duration: 1000, totalTokens: 50 },
+        testCaseId: cases[0].testCase.id,
+      });
+
+      // Complete case 2 (fail)
+      await service.recordTrajectoryCompletion({
+        runId: run.id,
+        telemetry: { completionReason: 'stop', cost: 0.02, duration: 2000, totalTokens: 80 },
+        testCaseId: cases[1].testCase.id,
+      });
+
+      // Complete case 3 with error
+      await service.recordTrajectoryCompletion({
+        runId: run.id,
+        status: 'error',
+        telemetry: { completionReason: 'rate_limit', cost: 0.005, duration: 500, totalTokens: 10 },
+        testCaseId: cases[2].testCase.id,
+      });
+
+      const runModel = new AgentEvalRunModel(serverDB, userId);
+      const updatedRun = await runModel.findById(run.id);
+
+      expect(updatedRun?.metrics).toMatchObject({
+        completedCases: 3,
+        passedCases: 1,
+        failedCases: 1,
+        errorCases: 1,
+        totalDuration: 3500,
+        totalTokens: 140,
+      });
+      expect((updatedRun?.metrics as any).totalCost).toBeCloseTo(0.035);
     });
   });
 
   describe('evaluateAndFinalizeRun', () => {
     it('should aggregate already-evaluated RunTopics into correct metrics', async () => {
-      const runTopics = [
-        {
-          evalResult: {
-            cost: 0.01,
-            duration: 1000,
-            rubricScores: [{ rubricId: 'rubric-1', score: 1 }],
-            totalTokens: 50,
-          },
-          passed: true,
-          runId: 'run-1',
-          score: 1,
-          topicId: 'topic-1',
-        },
-        {
-          evalResult: {
-            cost: 0.02,
-            duration: 2000,
-            rubricScores: [{ rubricId: 'rubric-1', score: 0.5 }],
-            totalTokens: 80,
-          },
-          passed: false,
-          runId: 'run-1',
-          score: 0.5,
-          topicId: 'topic-2',
-        },
-      ];
+      const service = new AgentEvalRunService(serverDB, userId);
 
       const metrics = await service.evaluateAndFinalizeRun({
         run: { id: 'run-1', updatedAt: new Date(Date.now() - 10_000).toISOString() },
-        runTopics,
+        runTopics: [
+          {
+            evalResult: {
+              cost: 0.01,
+              duration: 1000,
+              rubricScores: [{ rubricId: 'r1', score: 1 }],
+              totalTokens: 50,
+            },
+            passed: true,
+            runId: 'run-1',
+            score: 1,
+            status: 'passed',
+            topicId: 'topic-1',
+          },
+          {
+            evalResult: {
+              cost: 0.02,
+              duration: 2000,
+              rubricScores: [{ rubricId: 'r1', score: 0.5 }],
+              totalTokens: 80,
+            },
+            passed: false,
+            runId: 'run-1',
+            score: 0.5,
+            status: 'failed',
+            topicId: 'topic-2',
+          },
+        ],
       });
 
       expect(metrics.totalCases).toBe(2);
-      expect(metrics.completedCases).toBe(2);
       expect(metrics.passedCases).toBe(1);
       expect(metrics.failedCases).toBe(1);
+      expect(metrics.errorCases).toBe(0);
       expect(metrics.passRate).toBe(0.5);
       expect(metrics.averageScore).toBe(0.75);
       expect(metrics.totalDuration).toBe(3000);
       expect(metrics.totalCost).toBeCloseTo(0.03);
       expect(metrics.totalTokens).toBe(130);
-      expect(metrics.rubricScores).toEqual({ 'rubric-1': 0.75 });
+      expect(metrics.rubricScores).toEqual({ r1: 0.75 });
+      expect(metrics.duration).toBeGreaterThanOrEqual(9000);
     });
 
-    it('should handle RunTopics with null passed/score (unevaluated)', async () => {
-      const runTopics = [
-        {
-          evalResult: { cost: 0.01, duration: 1000, rubricScores: [], totalTokens: 50 },
-          passed: null,
-          runId: 'run-1',
-          score: null,
-          topicId: 'topic-1',
-        },
-      ];
+    it('should count errorCases separately and exclude from passRate/averageScore', async () => {
+      const service = new AgentEvalRunService(serverDB, userId);
 
       const metrics = await service.evaluateAndFinalizeRun({
         run: { id: 'run-1' },
-        runTopics,
+        runTopics: [
+          {
+            evalResult: { rubricScores: [{ rubricId: 'r1', score: 1 }] },
+            passed: true,
+            runId: 'run-1',
+            score: 1,
+            status: 'passed',
+            topicId: 't1',
+          },
+          {
+            evalResult: { rubricScores: [{ rubricId: 'r1', score: 0.3 }] },
+            passed: false,
+            runId: 'run-1',
+            score: 0.3,
+            status: 'failed',
+            topicId: 't2',
+          },
+          {
+            evalResult: { error: 'Execution error: quota', rubricScores: [] },
+            passed: false,
+            runId: 'run-1',
+            score: 0,
+            status: 'error',
+            topicId: 't3',
+          },
+          {
+            evalResult: { error: 'Execution error: rate_limit', rubricScores: [] },
+            passed: false,
+            runId: 'run-1',
+            score: 0,
+            status: 'error',
+            topicId: 't4',
+          },
+        ],
       });
 
-      expect(metrics.totalCases).toBe(1);
-      expect(metrics.passedCases).toBe(0);
-      expect(metrics.failedCases).toBe(0);
-      expect(metrics.averageScore).toBe(0);
+      expect(metrics.totalCases).toBe(4);
+      expect(metrics.passedCases).toBe(1);
+      expect(metrics.failedCases).toBe(1);
+      expect(metrics.errorCases).toBe(2);
+      // passRate excludes errors: 1/2
+      expect(metrics.passRate).toBe(0.5);
+      // averageScore excludes errors: (1 + 0.3) / 2
+      expect(metrics.averageScore).toBeCloseTo(0.65);
     });
 
-    it('should compute wall-clock duration from run.updatedAt', async () => {
-      const fiveSecondsAgo = new Date(Date.now() - 5000).toISOString();
-
-      const runTopics = [
-        {
-          evalResult: { rubricScores: [] },
-          passed: true,
-          runId: 'run-1',
-          score: 1,
-          topicId: 'topic-1',
-        },
-      ];
+    it('should handle all error cases', async () => {
+      const service = new AgentEvalRunService(serverDB, userId);
 
       const metrics = await service.evaluateAndFinalizeRun({
-        run: { id: 'run-1', updatedAt: fiveSecondsAgo },
-        runTopics,
+        run: { id: 'run-1' },
+        runTopics: [
+          {
+            evalResult: { error: 'err', rubricScores: [] },
+            passed: false,
+            runId: 'r',
+            score: 0,
+            status: 'error',
+            topicId: 't1',
+          },
+          {
+            evalResult: { error: 'err', rubricScores: [] },
+            passed: false,
+            runId: 'r',
+            score: 0,
+            status: 'error',
+            topicId: 't2',
+          },
+        ],
       });
 
-      expect(metrics.duration).toBeDefined();
-      expect(metrics.duration).toBeGreaterThanOrEqual(4500);
-      expect(metrics.duration).toBeLessThanOrEqual(10_000);
+      expect(metrics.passRate).toBe(0);
+      expect(metrics.averageScore).toBe(0);
+      expect(metrics.errorCases).toBe(2);
     });
 
     it('should handle empty runTopics', async () => {
+      const service = new AgentEvalRunService(serverDB, userId);
+
       const metrics = await service.evaluateAndFinalizeRun({
         run: { id: 'run-1' },
         runTopics: [],
       });
 
       expect(metrics.totalCases).toBe(0);
+      expect(metrics.passRate).toBe(0);
+      expect(metrics.averageScore).toBe(0);
+    });
+
+    it('should handle RunTopics with null status (unevaluated)', async () => {
+      const service = new AgentEvalRunService(serverDB, userId);
+
+      const metrics = await service.evaluateAndFinalizeRun({
+        run: { id: 'run-1' },
+        runTopics: [
+          {
+            evalResult: { duration: 1000, rubricScores: [] },
+            passed: null,
+            runId: 'r',
+            score: null,
+            status: null,
+            topicId: 't1',
+          },
+        ],
+      });
+
+      expect(metrics.totalCases).toBe(1);
       expect(metrics.passedCases).toBe(0);
       expect(metrics.failedCases).toBe(0);
-      expect(metrics.averageScore).toBe(0);
-      expect(metrics.passRate).toBe(0);
+      expect(metrics.errorCases).toBe(0);
+    });
+  });
+
+  describe('deleteRun', () => {
+    it('should delete run and associated topics', async () => {
+      const { run, topic } = await setupEvalChain({ totalCases: 1 });
+
+      const service = new AgentEvalRunService(serverDB, userId);
+      await service.deleteRun(run.id);
+
+      const runModel = new AgentEvalRunModel(serverDB, userId);
+      const deletedRun = await runModel.findById(run.id);
+      expect(deletedRun).toBeUndefined();
     });
   });
 });

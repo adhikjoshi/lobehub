@@ -656,7 +656,7 @@ export const agentEvalRouter = router({
     .input(z.object({ id: z.string() }))
     .mutation(async ({ input, ctx }) => {
       try {
-        const result = await ctx.runModel.delete(input.id);
+        const result = await ctx.runService.deleteRun(input.id);
         // Check if any rows were affected
         if (result.rowCount === 0) {
           return {

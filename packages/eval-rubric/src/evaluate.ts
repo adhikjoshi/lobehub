@@ -1,7 +1,7 @@
 import type { AnswerExtractor, EvalBenchmarkRubric, EvalTestCaseContent } from '@lobechat/types';
 
 import { extract } from './extractors';
-import { type MatchResult, match } from './matchers';
+import { match, type MatchContext, type MatchResult } from './matchers';
 
 export interface EvaluateResult {
   passed: boolean;
@@ -23,6 +23,10 @@ export interface EvaluateOptions {
    */
   extractor?: AnswerExtractor;
   /**
+   * Context for LLM-based rubrics, passed through to match()
+   */
+  matchContext?: MatchContext;
+  /**
    * Pass threshold for overall score
    * @default 0.6
    */
@@ -38,15 +42,14 @@ export interface EvaluateOptions {
  * 3. Run the rubric matcher
  * 4. Compute weighted score
  */
-export const evaluate = (
-  actualOutput: string,
-  testCase: EvalTestCaseContent,
-  rubrics: EvalBenchmarkRubric[],
+export const evaluate = async (
+  params: { actual: string; rubrics: EvalBenchmarkRubric[]; testCase: EvalTestCaseContent },
   options: EvaluateOptions = {},
-): EvaluateResult => {
-  const { passThreshold = 0.6 } = options;
+): Promise<EvaluateResult> => {
+  const { actual: actualOutput, rubrics, testCase } = params;
+  const { passThreshold = 0.6, matchContext } = options;
 
-  if (rubrics.length === 0) {
+  if (!rubrics || rubrics.length === 0) {
     return { passed: false, reason: 'No rubrics configured', rubricResults: [], score: 0 };
   }
 
@@ -68,13 +71,14 @@ export const evaluate = (
     if (rubric.type !== 'any-of' && expected && isJsonArray(expected)) {
       // Auto any-of: try each candidate
       const candidates: string[] = JSON.parse(expected);
-      const results = candidates.map((c) =>
-        match(extracted, c, rubric),
-      );
+      const results: MatchResult[] = [];
+      for (const c of candidates) {
+        results.push(await match({ actual: extracted, expected: c, rubric }, matchContext));
+      }
       const best = results.reduce((a, b) => (a.score >= b.score ? a : b));
       result = best;
     } else {
-      result = match(extracted, expected, rubric);
+      result = await match({ actual: extracted, expected, rubric }, matchContext);
     }
 
     rubricResults.push({

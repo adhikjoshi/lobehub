@@ -75,7 +75,7 @@ const StatsCards = memo<StatsCardsProps>(({ metrics }) => {
   const { t } = useTranslation('eval');
 
   const passedCount = metrics?.passedCases ?? 0;
-  const completedCount = passedCount + (metrics?.failedCases ?? 0);
+  const totalCases = metrics?.totalCases ?? 0;
 
   const cards = [
     {
@@ -85,8 +85,8 @@ const StatsCards = memo<StatsCardsProps>(({ metrics }) => {
       label: t('run.metrics.passRate'),
       subtitle:
         metrics?.passRate !== undefined ? `${Math.round(metrics.passRate * 100)}%` : undefined,
-      value: completedCount > 0 ? passedCount : '-',
-      valueSuffix: completedCount > 0 ? ` / ${completedCount}` : undefined,
+      value: totalCases > 0 ? passedCount : '-',
+      valueSuffix: totalCases > 0 ? ` / ${totalCases}` : undefined,
     },
     {
       bgColor: 'var(--ant-color-warning-bg)',
@@ -105,8 +105,8 @@ const StatsCards = memo<StatsCardsProps>(({ metrics }) => {
       icon: DollarSign,
       label: t('run.metrics.cost'),
       subtitle:
-        metrics?.totalCost !== undefined && completedCount > 0
-          ? `~$${formatCost(metrics.totalCost / completedCount)}/case`
+        metrics?.totalCost !== undefined && totalCases > 0
+          ? `~$${formatCost(metrics.totalCost / totalCases)}/case`
           : undefined,
       value: metrics?.totalCost !== undefined ? `$${formatCost(metrics.totalCost)}` : '-',
     },
@@ -116,8 +116,8 @@ const StatsCards = memo<StatsCardsProps>(({ metrics }) => {
       icon: Hash,
       label: t('run.metrics.tokens'),
       subtitle:
-        metrics?.totalTokens !== undefined && completedCount > 0
-          ? `~${formatShortenNumber(Math.round(metrics.totalTokens / completedCount))}/case`
+        metrics?.totalTokens !== undefined && totalCases > 0
+          ? `~${formatShortenNumber(Math.round(metrics.totalTokens / totalCases))}/case`
           : undefined,
       value: metrics?.totalTokens !== undefined ? formatShortenNumber(metrics.totalTokens) : '-',
     },

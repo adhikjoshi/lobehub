@@ -2,7 +2,7 @@
 
 import { Flexbox } from '@lobehub/ui';
 import { Card, Progress, Typography } from 'antd';
-import { memo, useEffect, useRef } from 'react';
+import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 
@@ -16,6 +16,8 @@ import RunHeader from './features/RunHeader';
 import RunningState from './features/RunningState';
 import StatsCards from './features/StatsCards';
 
+const POLLING_INTERVAL = 3000;
+
 const RunDetail = memo(() => {
   const { t } = useTranslation('eval');
   const { benchmarkId, runId } = useParams<{ benchmarkId: string; runId: string }>();
@@ -24,23 +26,11 @@ const RunDetail = memo(() => {
   const runDetail = useEvalStore(runSelectors.getRunDetailById(runId!));
   const runResults = useEvalStore(runSelectors.getRunResultsById(runId!));
   const isActive = useEvalStore(runSelectors.isRunActive(runId!));
-  const refreshRunDetail = useEvalStore((s) => s.refreshRunDetail);
-  const pollingRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
-  useFetchRunDetail(runId!);
-  useFetchRunResults(runId!);
+  const pollingConfig = { refreshInterval: isActive ? POLLING_INTERVAL : 0 };
 
-  // Polling when run is active
-  useEffect(() => {
-    if (isActive && runId) {
-      pollingRef.current = setInterval(() => {
-        refreshRunDetail(runId);
-      }, 3000);
-    }
-    return () => {
-      if (pollingRef.current) clearInterval(pollingRef.current);
-    };
-  }, [isActive, runId, refreshRunDetail]);
+  useFetchRunDetail(runId!, pollingConfig);
+  useFetchRunResults(runId!, pollingConfig);
 
   if (!runDetail) return null;
 

@@ -146,6 +146,7 @@ table agent_eval_run_topics {
   run_id text [not null]
   topic_id text [not null]
   test_case_id text [not null]
+  status text
   score real
   passed boolean
   eval_result jsonb

@@ -38,6 +38,7 @@ export class AgentEvalRunTopicModel {
         passed: agentEvalRunTopics.passed,
         runId: agentEvalRunTopics.runId,
         score: agentEvalRunTopics.score,
+        status: agentEvalRunTopics.status,
         testCase: agentEvalTestCases,
         testCaseId: agentEvalRunTopics.testCaseId,
         topic: topics,
@@ -95,6 +96,7 @@ export class AgentEvalRunTopicModel {
         passed: agentEvalRunTopics.passed,
         runId: agentEvalRunTopics.runId,
         score: agentEvalRunTopics.score,
+        status: agentEvalRunTopics.status,
         testCase: agentEvalTestCases,
         testCaseId: agentEvalRunTopics.testCaseId,
         topic: topics,
@@ -117,7 +119,7 @@ export class AgentEvalRunTopicModel {
   updateByRunAndTopic = async (
     runId: string,
     topicId: string,
-    value: Pick<Partial<AgentEvalRunTopicItem>, 'evalResult' | 'passed' | 'score'>,
+    value: Pick<Partial<AgentEvalRunTopicItem>, 'evalResult' | 'passed' | 'score' | 'status'>,
   ) => {
     const [result] = await this.db
       .update(agentEvalRunTopics)

@@ -5,26 +5,33 @@ import {
   AgentEvalBenchmarkModel,
   AgentEvalDatasetModel,
   AgentEvalRunModel,
+  AgentEvalRunTopicModel,
   AgentEvalTestCaseModel,
 } from '@/database/models/agentEval';
+import { TopicModel } from '@/database/models/topic';
 import {
   agentEvalBenchmarks,
   agentEvalDatasets,
   agentEvalRuns,
+  agentEvalRunTopics,
   agentEvalTestCases,
+  topics,
   users,
 } from '@/database/schemas';
+import { AgentEvalRunService } from '@/server/services/agentEvalRun';
 
-let serverDB = await getTestDB();
+const serverDB = await getTestDB();
 
 const userId = 'run-integration-test-user';
 
 beforeEach(async () => {
-  // Clean up
+  // Clean up (order matters for FK constraints)
+  await serverDB.delete(agentEvalRunTopics);
   await serverDB.delete(agentEvalRuns);
   await serverDB.delete(agentEvalTestCases);
   await serverDB.delete(agentEvalDatasets);
   await serverDB.delete(agentEvalBenchmarks);
+  await serverDB.delete(topics);
   await serverDB.delete(users);
 
   // Create test user
@@ -128,6 +135,67 @@ describe('AgentEval Run Workflow Integration', () => {
       expect(updatedRun?.status).toBe('running');
 
       console.log('\n✅ Run status validation passed');
+    });
+  });
+
+  describe('deleteRun', () => {
+    it('should delete associated topics when deleting a run', async () => {
+      // 1. Setup: benchmark → dataset → testCase → run
+      const benchmarkModel = new AgentEvalBenchmarkModel(serverDB, userId);
+      const benchmark = await benchmarkModel.create({
+        identifier: 'delete-test-benchmark',
+        isSystem: false,
+        name: 'Delete Test Benchmark',
+        rubrics: [],
+      });
+
+      const datasetModel = new AgentEvalDatasetModel(serverDB, userId);
+      const dataset = await datasetModel.create({
+        benchmarkId: benchmark.id,
+        identifier: 'delete-test-dataset',
+        name: 'Delete Test Dataset',
+      });
+
+      const testCaseModel = new AgentEvalTestCaseModel(serverDB, userId);
+      const testCase = await testCaseModel.create({
+        content: { input: 'Test question' },
+        datasetId: dataset.id,
+        sortOrder: 1,
+      });
+
+      const runModel = new AgentEvalRunModel(serverDB, userId);
+      const run = await runModel.create({
+        datasetId: dataset.id,
+        name: 'Delete Test Run',
+      });
+
+      // 2. Create topics (simulating what the eval workflow does)
+      const topicModel = new TopicModel(serverDB, userId);
+      const topic1 = await topicModel.create({ title: 'Eval Topic 1', trigger: 'eval' });
+      const topic2 = await topicModel.create({ title: 'Eval Topic 2', trigger: 'eval' });
+
+      // 3. Create RunTopic associations
+      const runTopicModel = new AgentEvalRunTopicModel(serverDB, userId);
+      await runTopicModel.batchCreate([
+        { runId: run.id, testCaseId: testCase.id, topicId: topic1.id },
+        { runId: run.id, testCaseId: testCase.id, topicId: topic2.id },
+      ]);
+
+      // Verify setup: topics exist
+      expect(await topicModel.findById(topic1.id)).toBeDefined();
+      expect(await topicModel.findById(topic2.id)).toBeDefined();
+
+      // 4. Delete run via service
+      const service = new AgentEvalRunService(serverDB, userId);
+      await service.deleteRun(run.id);
+
+      // 5. Verify: run is deleted
+      const deletedRun = await runModel.findById(run.id);
+      expect(deletedRun).toBeUndefined();
+
+      // 6. Verify: topics are also deleted (this was the bug)
+      expect(await topicModel.findById(topic1.id)).toBeUndefined();
+      expect(await topicModel.findById(topic2.id)).toBeUndefined();
     });
   });
 
