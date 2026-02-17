@@ -1,11 +1,51 @@
 'use client';
 
+import { BarChart } from '@lobehub/charts';
 import { Flexbox } from '@lobehub/ui';
-import { useTheme } from 'antd-style';
+import { createStaticStyles, useTheme } from 'antd-style';
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import StatusDonut from './StatusDonut';
+
+const styles = createStaticStyles(({ css, cssVar }) => ({
+  chartCard: css`
+    padding: 16px;
+    border: 1px solid ${cssVar.colorBorder};
+    border-radius: 12px;
+    background: ${cssVar.colorBgContainer};
+  `,
+  chartTitle: css`
+    margin-block-end: 12px;
+    font-size: 14px;
+    font-weight: 500;
+    color: ${cssVar.colorTextSecondary};
+  `,
+  legendDot: css`
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  `,
+  legendText: css`
+    color: ${cssVar.colorTextSecondary};
+  `,
+  scatterArea: css`
+    position: relative;
+    overflow: hidden;
+    flex: 1;
+  `,
+  totalCount: css`
+    padding-block: 1px;
+    padding-inline: 6px;
+    border-radius: 4px;
+
+    font-size: 11px;
+    font-weight: 600;
+    color: ${cssVar.colorTextSecondary};
+
+    background: ${cssVar.colorFillSecondary};
+  `,
+}));
 
 interface BenchmarkChartsProps {
   results: any[];
@@ -42,40 +82,26 @@ const BenchmarkCharts = memo<BenchmarkChartsProps>(({ results }) => {
         if (isPassed) passed++;
         else failed++;
 
-        return {
-          duration,
-          passed: isPassed,
-          tokens,
-        };
+        return { duration, passed: isPassed, tokens };
       });
 
-      // Histogram buckets
+      // Fixed buckets: <1min, 1~3min, 3~5min, >5min
       const buckets = [
-        { count: 0, label: '<1s', max: 1 },
-        { count: 0, label: '1-5s', max: 5 },
-        { count: 0, label: '5-15s', max: 15 },
-        { count: 0, label: '15-30s', max: 30 },
-        { count: 0, label: '>30s', max: Infinity },
+        { failed: 0, max: 60, passed: 0, range: '<1min' },
+        { failed: 0, max: 180, passed: 0, range: '1~3min' },
+        { failed: 0, max: 300, passed: 0, range: '3~5min' },
+        { failed: 0, max: Infinity, passed: 0, range: '>5min' },
       ];
 
-      data.forEach((d) => {
-        if (d.duration < 1) buckets[0].count++;
-        else if (d.duration < 5) buckets[1].count++;
-        else if (d.duration < 15) buckets[2].count++;
-        else if (d.duration < 30) buckets[3].count++;
-        else buckets[4].count++;
-      });
-
-      const maxCount = Math.max(...buckets.map((b) => b.count));
+      for (const d of data) {
+        const idx = d.duration < 60 ? 0 : d.duration < 180 ? 1 : d.duration < 300 ? 2 : 3;
+        if (d.passed) buckets[idx].passed++;
+        else buckets[idx].failed++;
+      }
 
       return {
         failedCases: failed,
-        histogramData: buckets.map((b) => ({
-          ...b,
-          height: maxCount > 0 ? (b.count / maxCount) * 100 : 0,
-          type:
-            b.label === '<1s' || b.label === '1-5s' ? 'fast' : b.label === '5-15s' ? 'mid' : 'slow',
-        })),
+        histogramData: buckets,
         maxDuration: maxDur,
         maxTokens: maxTok,
         passedCases: passed,
@@ -83,77 +109,49 @@ const BenchmarkCharts = memo<BenchmarkChartsProps>(({ results }) => {
       };
     }, [results]);
 
+  const passLabel = t('run.chart.pass');
+  const failLabel = t('run.chart.fail');
+  const histogramChartData = useMemo(
+    () =>
+      histogramData.map((b) => ({
+        [failLabel]: b.failed,
+        [passLabel]: b.passed,
+        range: b.range,
+      })),
+    [histogramData, passLabel, failLabel],
+  );
+
   if (!results || results.length === 0) return null;
 
   return (
-    <Flexbox horizontal gap={16} style={{ height: 320, width: '100%' }}>
+    <Flexbox horizontal gap={16} style={{ height: 320 }}>
       {/* Chart 1: Status Donut */}
-      <Flexbox
-        flex={1}
-        style={{
-          background: theme.colorBgContainer,
-          border: `1px solid ${theme.colorBorder}`,
-          borderRadius: 12,
-          padding: 16,
-        }}
-      >
-        <div
-          style={{
-            color: theme.colorTextSecondary,
-            fontSize: 14,
-            fontWeight: 500,
-            marginBottom: 12,
-          }}
-        >
-          {t('run.chart.passFail')}
-        </div>
+      <Flexbox className={styles.chartCard} flex={1}>
+        <div className={styles.chartTitle}>{t('run.chart.passFail')}</div>
         <Flexbox align="center" flex={1} justify="center">
           <StatusDonut failedCases={failedCases} passedCases={passedCases} />
         </Flexbox>
       </Flexbox>
 
       {/* Chart 2: Scatter Plot */}
-      <Flexbox
-        flex={2}
-        style={{
-          background: theme.colorBgContainer,
-          border: `1px solid ${theme.colorBorder}`,
-          borderRadius: 12,
-          padding: 16,
-          position: 'relative',
-        }}
-      >
-        <Flexbox horizontal justify={'space-between'} style={{ marginBottom: 12 }}>
-          <span style={{ color: theme.colorTextSecondary, fontSize: 14, fontWeight: 500 }}>
+      <Flexbox className={styles.chartCard} flex={2}>
+        <Flexbox horizontal justify={'space-between'} style={{ marginBlockEnd: 12 }}>
+          <span className={styles.chartTitle} style={{ marginBlockEnd: 0 }}>
             {t('run.chart.latencyTokenDistribution')}
           </span>
           <Flexbox horizontal gap={12} style={{ fontSize: 11 }}>
             <Flexbox horizontal align={'center'} gap={4}>
-              <div
-                style={{
-                  background: theme.colorSuccess,
-                  borderRadius: '50%',
-                  height: 8,
-                  width: 8,
-                }}
-              />
-              <span style={{ color: theme.colorTextSecondary }}>{t('run.chart.pass')}</span>
+              <div className={styles.legendDot} style={{ background: theme.colorSuccess }} />
+              <span className={styles.legendText}>{t('run.chart.pass')}</span>
             </Flexbox>
             <Flexbox horizontal align={'center'} gap={4}>
-              <div
-                style={{
-                  background: theme.colorError,
-                  borderRadius: '50%',
-                  height: 8,
-                  width: 8,
-                }}
-              />
-              <span style={{ color: theme.colorTextSecondary }}>{t('run.chart.fail')}</span>
+              <div className={styles.legendDot} style={{ background: theme.colorError }} />
+              <span className={styles.legendText}>{t('run.chart.fail')}</span>
             </Flexbox>
           </Flexbox>
         </Flexbox>
 
-        <div style={{ flex: 1, overflow: 'hidden', position: 'relative' }}>
+        <div className={styles.scatterArea}>
           <svg
             preserveAspectRatio="none"
             style={{ height: '100%', overflow: 'visible', width: '100%' }}
@@ -179,8 +177,8 @@ const BenchmarkCharts = memo<BenchmarkChartsProps>(({ results }) => {
 
             {/* Data Points */}
             {scatterData.map((d, i) => {
-              const cx = (d.tokens / (maxTokens || 1)) * 280 + 10; // padding
-              const cy = 150 - (d.duration / (maxDuration || 1)) * 130 - 10; // padding
+              const cx = (d.tokens / (maxTokens || 1)) * 280 + 10;
+              const cy = 150 - (d.duration / (maxDuration || 1)) * 130 - 10;
               return (
                 <circle
                   cx={cx}
@@ -216,90 +214,20 @@ const BenchmarkCharts = memo<BenchmarkChartsProps>(({ results }) => {
       </Flexbox>
 
       {/* Chart 3: Histogram */}
-      <Flexbox
-        flex={1}
-        style={{
-          background: theme.colorBgContainer,
-          border: `1px solid ${theme.colorBorder}`,
-          borderRadius: 12,
-          padding: 16,
-        }}
-      >
-        <div
-          style={{
-            color: theme.colorTextSecondary,
-            fontSize: 14,
-            fontWeight: 500,
-            marginBottom: 12,
-          }}
-        >
-          {t('run.chart.latencyDistribution')}
-        </div>
-
-        <div
-          style={{
-            alignItems: 'flex-end',
-            borderBottom: `1px solid ${theme.colorBorder}`,
-            display: 'flex',
-            flex: 1,
-            justifyContent: 'space-between',
-            paddingBottom: 20,
-            position: 'relative',
-          }}
-        >
-          {histogramData.map((bar, i) => (
-            <div
-              key={i}
-              style={{
-                alignItems: 'center',
-                display: 'flex',
-                flexDirection: 'column',
-                height: '100%',
-                justifyContent: 'flex-end',
-                position: 'relative',
-                width: '18%',
-              }}
-            >
-              <span
-                style={{
-                  color: theme.colorText,
-                  fontSize: 10,
-                  fontWeight: 'bold',
-                  position: 'absolute',
-                  top: -18,
-                }}
-              >
-                {bar.count}
-              </span>
-              <div
-                style={{
-                  background:
-                    bar.type === 'fast'
-                      ? theme.colorSuccess
-                      : bar.type === 'mid'
-                        ? theme.colorWarning
-                        : theme.colorError,
-                  borderRadius: '4px 4px 0 0',
-                  height: `${Math.max(bar.height, 2)}%`, // min height 2%
-                  opacity: 0.6,
-                  transition: 'height 0.5s ease',
-                  width: '100%',
-                }}
-              />
-              <span
-                style={{
-                  bottom: -25,
-                  color: theme.colorTextSecondary,
-                  fontSize: 10,
-                  position: 'absolute',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {bar.label}
-              </span>
-            </div>
-          ))}
-        </div>
+      <Flexbox className={styles.chartCard} flex={1}>
+        <Flexbox horizontal align="center" className={styles.chartTitle} gap={6}>
+          <span>{t('run.chart.latencyDistribution')}</span>
+          <span className={styles.totalCount}>{results.length}</span>
+        </Flexbox>
+        <BarChart
+          stack
+          categories={[passLabel, failLabel]}
+          colors={[theme.colorSuccess, theme.colorError]}
+          data={histogramChartData}
+          index="range"
+          showLegend={false}
+          showYAxis={false}
+        />
       </Flexbox>
     </Flexbox>
   );

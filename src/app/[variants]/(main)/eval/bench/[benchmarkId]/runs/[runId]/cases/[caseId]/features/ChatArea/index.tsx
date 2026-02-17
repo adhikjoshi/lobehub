@@ -21,7 +21,7 @@ const ChatArea = memo<ChatAreaProps>(({ agentId, topicId }) => {
   );
 
   return (
-    <ConversationProvider context={{ agentId, topicId }}>
+    <ConversationProvider context={{ agentId, topicId }} key={topicId}>
       <Flexbox
         flex={1}
         style={{ overflowX: 'hidden', overflowY: 'auto', position: 'relative' }}

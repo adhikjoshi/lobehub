@@ -211,7 +211,7 @@
   "run.detail.overview": "概览",
   "run.detail.progress": "进度",
   "run.detail.progressCases": "个用例",
-  "run.detail.report": "报告",
+  "run.detail.report": "评测概要",
   "run.edit.error": "更新评测失败",
   "run.edit.success": "评测更新成功",
   "run.edit.title": "编辑评测",

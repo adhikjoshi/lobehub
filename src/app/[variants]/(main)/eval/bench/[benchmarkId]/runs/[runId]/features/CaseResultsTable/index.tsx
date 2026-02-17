@@ -4,9 +4,32 @@ import { formatCost, formatShortenNumber } from '@lobechat/utils';
 import { Flexbox, Tag } from '@lobehub/ui';
 import { Input, Select, Table } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { createStaticStyles } from 'antd-style';
 import { memo, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+
+const styles = createStaticStyles(({ css, cssVar }) => ({
+  caseLink: css`
+    color: inherit;
+    text-decoration: none;
+  `,
+  filterBar: css`
+    padding-block: 12px;
+    padding-inline: 20px;
+    border-block-end: 1px solid ${cssVar.colorBorderSecondary};
+  `,
+  indexCell: css`
+    font-family: monospace;
+    font-size: 12px;
+    color: ${cssVar.colorTextTertiary};
+  `,
+  monoCell: css`
+    font-family: monospace;
+    font-size: 12px;
+    color: ${cssVar.colorTextTertiary};
+  `,
+}));
 
 interface CaseResultsTableProps {
   benchmarkId: string;
@@ -38,11 +61,7 @@ const CaseResultsTable = memo<CaseResultsTableProps>(({ results, benchmarkId, ru
     {
       key: 'index',
       render: (_: any, __: any, index: number) => (
-        <span
-          style={{ color: 'var(--ant-color-text-tertiary)', fontFamily: 'monospace', fontSize: 12 }}
-        >
-          {index + 1}
-        </span>
+        <span className={styles.indexCell}>{index + 1}</span>
       ),
       title: '#',
       width: 48,
@@ -52,7 +71,7 @@ const CaseResultsTable = memo<CaseResultsTableProps>(({ results, benchmarkId, ru
       key: 'input',
       render: (text: string, record: any) => (
         <Link
-          style={{ color: 'inherit', textDecoration: 'none' }}
+          className={styles.caseLink}
           to={`/eval/bench/${benchmarkId}/runs/${runId}/cases/${record.testCaseId}`}
         >
           {text}
@@ -79,15 +98,7 @@ const CaseResultsTable = memo<CaseResultsTableProps>(({ results, benchmarkId, ru
       render: (_: any, record: any) => {
         const duration = record.evalResult?.duration;
         return duration !== undefined && duration !== null ? (
-          <span
-            style={{
-              color: 'var(--ant-color-text-tertiary)',
-              fontFamily: 'monospace',
-              fontSize: 12,
-            }}
-          >
-            {(duration / 1000).toFixed(1)}s
-          </span>
+          <span className={styles.monoCell}>{(duration / 1000).toFixed(1)}s</span>
         ) : (
           '-'
         );
@@ -100,15 +111,7 @@ const CaseResultsTable = memo<CaseResultsTableProps>(({ results, benchmarkId, ru
       render: (_: any, record: any) => {
         const cost = record.evalResult?.cost;
         return cost !== undefined && cost !== null ? (
-          <span
-            style={{
-              color: 'var(--ant-color-text-tertiary)',
-              fontFamily: 'monospace',
-              fontSize: 12,
-            }}
-          >
-            ${formatCost(cost)}
-          </span>
+          <span className={styles.monoCell}>${formatCost(cost)}</span>
         ) : (
           '-'
         );
@@ -121,15 +124,7 @@ const CaseResultsTable = memo<CaseResultsTableProps>(({ results, benchmarkId, ru
       render: (_: any, record: any) => {
         const tokens = record.evalResult?.totalTokens;
         return tokens !== undefined && tokens !== null ? (
-          <span
-            style={{
-              color: 'var(--ant-color-text-tertiary)',
-              fontFamily: 'monospace',
-              fontSize: 12,
-            }}
-          >
-            {formatShortenNumber(tokens)}
-          </span>
+          <span className={styles.monoCell}>{formatShortenNumber(tokens)}</span>
         ) : (
           '-'
         );
@@ -142,14 +137,7 @@ const CaseResultsTable = memo<CaseResultsTableProps>(({ results, benchmarkId, ru
   return (
     <Flexbox gap={0}>
       {/* Filters */}
-      <Flexbox
-        horizontal
-        gap={8}
-        style={{
-          borderBlockEnd: '1px solid var(--ant-color-border-secondary)',
-          padding: '12px 20px',
-        }}
-      >
+      <Flexbox horizontal className={styles.filterBar} gap={8}>
         <Input.Search
           allowClear
           placeholder={t('table.search.placeholder')}

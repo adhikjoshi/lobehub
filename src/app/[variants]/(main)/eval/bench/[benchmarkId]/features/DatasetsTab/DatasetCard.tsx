@@ -1,6 +1,6 @@
 import { Button, Flexbox, Tag } from '@lobehub/ui';
 import { App, Card, Dropdown } from 'antd';
-import { createStaticStyles, cssVar } from 'antd-style';
+import { createStaticStyles } from 'antd-style';
 import { ArrowRight, ChevronRight, Database, Ellipsis, Pencil, Play, Trash2 } from 'lucide-react';
 import { memo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,6 +18,20 @@ const styles = createStaticStyles(({ css, cssVar }) => ({
     .ant-card-body {
       padding: 0;
     }
+  `,
+  caseCount: css`
+    font-size: 12px;
+    color: ${cssVar.colorTextTertiary};
+  `,
+  datasetDescription: css`
+    overflow: hidden;
+
+    margin: 0;
+
+    font-size: 12px;
+    color: ${cssVar.colorTextTertiary};
+    text-overflow: ellipsis;
+    white-space: nowrap;
   `,
   datasetHeader: css`
     cursor: pointer;
@@ -52,8 +66,27 @@ const styles = createStaticStyles(({ css, cssVar }) => ({
 
     background: ${cssVar.colorPrimaryBg};
   `,
+  datasetName: css`
+    margin: 0;
+    font-size: 14px;
+    font-weight: 500;
+    color: ${cssVar.colorText};
+  `,
+  dropdownButton: css`
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    color: ${cssVar.colorTextTertiary};
+  `,
   expandedSection: css`
     border-block-start: 1px solid ${cssVar.colorBorderSecondary};
+  `,
+  footer: css`
+    padding: 12px;
+    border-block-start: 1px solid ${cssVar.colorBorderSecondary};
+  `,
+  footerLink: css`
+    text-decoration: none;
   `,
 }));
 
@@ -130,41 +163,16 @@ const DatasetCard = memo<DatasetCardProps>(
           </div>
           <Flexbox flex={1} gap={2} style={{ minWidth: 0 }}>
             <Flexbox horizontal align="center" gap={8}>
-              <p
-                style={{
-                  color: 'var(--ant-color-text)',
-                  fontSize: 14,
-                  fontWeight: 500,
-                  margin: 0,
-                }}
-              >
-                {dataset.name}
-              </p>
+              <p className={styles.datasetName}>{dataset.name}</p>
               {dataset.metadata?.preset && DATASET_PRESETS[dataset.metadata.preset] && (
                 <Tag style={{ fontSize: 10 }}>{DATASET_PRESETS[dataset.metadata.preset].name}</Tag>
               )}
             </Flexbox>
             {dataset.description && (
-              <p
-                style={{
-                  color: 'var(--ant-color-text-tertiary)',
-                  fontSize: 12,
-                  margin: 0,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {dataset.description}
-              </p>
+              <p className={styles.datasetDescription}>{dataset.description}</p>
             )}
           </Flexbox>
-          <span
-            style={{
-              color: 'var(--ant-color-text-tertiary)',
-              fontSize: 12,
-            }}
-          >
+          <span className={styles.caseCount}>
             {dataset.testCaseCount || 0} {t('benchmark.detail.stats.cases').toLowerCase()}
           </span>
           <Button
@@ -202,15 +210,10 @@ const DatasetCard = memo<DatasetCardProps>(
             }}
           >
             <Button
+              className={styles.dropdownButton}
               icon={Ellipsis}
               size="small"
               variant="text"
-              style={{
-                color: cssVar.colorTextTertiary,
-                height: 28,
-                padding: 0,
-                width: 28,
-              }}
               onClick={(e) => e.stopPropagation()}
             />
           </Dropdown>
@@ -245,17 +248,9 @@ const DatasetCard = memo<DatasetCardProps>(
                 onSearchChange={onSearchChange}
               />
             )}
-            <Flexbox
-              horizontal
-              align="center"
-              justify="center"
-              style={{
-                borderBlockStart: '1px solid var(--ant-color-border-secondary)',
-                padding: 12,
-              }}
-            >
+            <Flexbox horizontal align="center" className={styles.footer} justify="center">
               <Link
-                style={{ textDecoration: 'none' }}
+                className={styles.footerLink}
                 to={`/eval/bench/${benchmarkId}/datasets/${dataset.id}`}
               >
                 <Button icon={ArrowRight} iconPosition="end" size="small" variant="text">

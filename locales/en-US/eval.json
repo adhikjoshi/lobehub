@@ -211,7 +211,7 @@
   "run.detail.overview": "Overview",
   "run.detail.progress": "Progress",
   "run.detail.progressCases": "cases",
-  "run.detail.report": "Report",
+  "run.detail.report": "Evaluation Summary",
   "run.edit.error": "Failed to update evaluation",
   "run.edit.success": "Evaluation updated successfully",
   "run.edit.title": "Edit Evaluation",

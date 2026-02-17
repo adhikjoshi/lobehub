@@ -2,9 +2,49 @@
 
 import { formatCost, formatShortenNumber } from '@lobechat/utils';
 import { Flexbox, Icon } from '@lobehub/ui';
+import { createStaticStyles } from 'antd-style';
 import { CheckCircle2, Clock, DollarSign, Hash } from 'lucide-react';
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
+
+const styles = createStaticStyles(({ css, cssVar }) => ({
+  card: css`
+    padding: 16px;
+    border: 1px solid ${cssVar.colorBorder};
+    border-radius: 8px;
+  `,
+  grid: css`
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+  `,
+  iconBox: css`
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+  `,
+  label: css`
+    font-size: 12px;
+    color: ${cssVar.colorTextTertiary};
+  `,
+  subtitle: css`
+    font-size: 10px;
+    color: ${cssVar.colorTextQuaternary};
+  `,
+  value: css`
+    font-size: 20px;
+    font-weight: bold;
+  `,
+  valueSuffix: css`
+    font-size: 14px;
+    color: ${cssVar.colorTextTertiary};
+  `,
+}));
 
 interface StatsCardsProps {
   metrics?: {
@@ -84,56 +124,19 @@ const StatsCards = memo<StatsCardsProps>(({ metrics }) => {
   ];
 
   return (
-    <div
-      style={{
-        display: 'grid',
-        gap: 16,
-        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-      }}
-    >
+    <div className={styles.grid}>
       {cards.map((card) => (
-        <Flexbox
-          horizontal
-          align="center"
-          gap={12}
-          key={card.label}
-          style={{
-            background: 'var(--ant-color-fill-quaternary)',
-            borderRadius: 8,
-            padding: 16,
-          }}
-        >
-          <div
-            style={{
-              alignItems: 'center',
-              background: card.bgColor,
-              borderRadius: 8,
-              display: 'flex',
-              flexShrink: 0,
-              height: 36,
-              justifyContent: 'center',
-              width: 36,
-            }}
-          >
+        <Flexbox horizontal align="center" className={styles.card} gap={12} key={card.label}>
+          <div className={styles.iconBox} style={{ background: card.bgColor }}>
             <Icon icon={card.icon} size={16} style={{ color: card.color }} />
           </div>
           <Flexbox gap={2}>
-            <span style={{ color: 'var(--ant-color-text-tertiary)', fontSize: 12 }}>
-              {card.label}
-            </span>
-            <span style={{ fontSize: 20, fontWeight: 'bold' }}>
+            <span className={styles.label}>{card.label}</span>
+            <span className={styles.value}>
               {card.value}
-              {card.valueSuffix && (
-                <span style={{ color: 'var(--ant-color-text-tertiary)', fontSize: 14 }}>
-                  {card.valueSuffix}
-                </span>
-              )}
+              {card.valueSuffix && <span className={styles.valueSuffix}>{card.valueSuffix}</span>}
             </span>
-            {card.subtitle && (
-              <span style={{ color: 'var(--ant-color-text-quaternary)', fontSize: 10 }}>
-                {card.subtitle}
-              </span>
-            )}
+            {card.subtitle && <span className={styles.subtitle}>{card.subtitle}</span>}
           </Flexbox>
         </Flexbox>
       ))}

@@ -14,6 +14,12 @@ import { useEvalStore } from '@/store/eval';
 import BenchmarkEditModal from '../../../../features/BenchmarkEditModal';
 
 const styles = createStaticStyles(({ css, cssVar }) => ({
+  description: css`
+    margin: 0;
+    margin-block-start: 2px;
+    font-size: 14px;
+    color: ${cssVar.colorTextTertiary};
+  `,
   iconBox: css`
     display: flex;
     flex-shrink: 0;
@@ -104,16 +110,7 @@ const BenchmarkHeader = memo<BenchmarkHeaderProps>(
               <Flexbox gap={4}>
                 <h1 className={styles.title}>{benchmark.name}</h1>
                 {benchmark.description && (
-                  <p
-                    style={{
-                      color: 'var(--ant-color-text-tertiary)',
-                      fontSize: 14,
-                      margin: 0,
-                      marginTop: 2,
-                    }}
-                  >
-                    {benchmark.description}
-                  </p>
+                  <p className={styles.description}>{benchmark.description}</p>
                 )}
               </Flexbox>
             </Flexbox>

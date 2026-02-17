@@ -223,7 +223,7 @@ export default {
   'run.detail.agent.unnamed': 'Unnamed Agent',
   'run.detail.backToBenchmark': 'Back to Benchmark',
   'run.detail.caseResults': 'Case Results',
-  'run.detail.report': 'Report',
+  'run.detail.report': 'Evaluation Summary',
   'run.detail.config': 'Evaluation Config',
   'run.detail.configSnapshot': 'Configuration Snapshot',
   'run.detail.dataset': 'Dataset',

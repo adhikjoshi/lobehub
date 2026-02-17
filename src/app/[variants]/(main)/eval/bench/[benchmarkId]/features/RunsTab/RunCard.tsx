@@ -13,7 +13,7 @@ import {
   Trash2,
   XCircle,
 } from 'lucide-react';
-import { memo } from 'react';
+import { Fragment, memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
@@ -33,6 +33,10 @@ const formatDuration = (ms: number): string => {
 };
 
 const styles = createStaticStyles(({ css, cssVar }) => ({
+  arrowIcon: css`
+    flex-shrink: 0;
+    color: ${cssVar.colorTextTertiary};
+  `,
   card: css`
     transition: all 0.2s;
 
@@ -44,6 +48,30 @@ const styles = createStaticStyles(({ css, cssVar }) => ({
       border-color: ${cssVar.colorBorder};
     }
   `,
+  cardLink: css`
+    text-decoration: none;
+  `,
+  dropdownTrigger: css`
+    cursor: pointer;
+
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+
+    width: 28px;
+    height: 28px;
+    border-radius: 4px;
+
+    color: ${cssVar.colorTextTertiary};
+
+    transition: all 0.2s;
+
+    &:hover {
+      color: ${cssVar.colorText};
+      background: ${cssVar.colorFillSecondary};
+    }
+  `,
   meta: css`
     font-size: 12px;
     color: ${cssVar.colorTextTertiary};
@@ -51,6 +79,9 @@ const styles = createStaticStyles(({ css, cssVar }) => ({
   metaHighlight: css`
     font-size: 12px;
     color: ${cssVar.colorTextSecondary};
+  `,
+  monoText: css`
+    font-family: monospace;
   `,
   name: css`
     overflow: hidden;
@@ -80,6 +111,15 @@ const styles = createStaticStyles(({ css, cssVar }) => ({
     gap: 4px;
     align-items: center;
     font-size: 13px;
+  `,
+  statError: css`
+    color: ${cssVar.colorError};
+  `,
+  statSuccess: css`
+    color: ${cssVar.colorSuccess};
+  `,
+  statWarning: css`
+    color: ${cssVar.colorWarning};
   `,
 }));
 
@@ -209,7 +249,7 @@ const RunCard = memo<RunCardProps>(({ benchmarkId, run, onRefresh, onEdit }) => 
   ];
 
   return (
-    <Link style={{ textDecoration: 'none' }} to={`/eval/bench/${benchmarkId}/runs/${run.id}`}>
+    <Link className={styles.cardLink} to={`/eval/bench/${benchmarkId}/runs/${run.id}`}>
       <Card className={styles.card}>
         <Flexbox horizontal align="center" gap={16}>
           {/* Left: Info */}
@@ -219,37 +259,30 @@ const RunCard = memo<RunCardProps>(({ benchmarkId, run, onRefresh, onEdit }) => 
               <StatusBadge status={run.status} />
             </Flexbox>
             <Flexbox horizontal align="center" className={styles.meta} gap={4}>
-              {run.createdAt && <span>{formatDate(run.createdAt)}</span>}
-              {run.datasetName && (
-                <>
-                  <span className={styles.separator}>/</span>
-                  <span>{run.datasetName}</span>
-                </>
-              )}
-              {run.targetAgent?.title && (
-                <>
-                  <span className={styles.separator}>/</span>
-                  <span>{run.targetAgent.title}</span>
-                </>
-              )}
-              {run.targetAgent?.model && (
-                <>
-                  <span className={styles.separator}>/</span>
-                  <span style={{ fontFamily: 'monospace' }}>{run.targetAgent.model}</span>
-                </>
-              )}
-              {metrics?.duration != null && (
-                <>
-                  <span className={styles.separator}>/</span>
-                  <span className={styles.metaHighlight}>{formatDuration(metrics.duration)}</span>
-                </>
-              )}
-              {metrics?.totalCost != null && (
-                <>
-                  <span className={styles.separator}>/</span>
-                  <span className={styles.metaHighlight}>${metrics.totalCost.toFixed(2)}</span>
-                </>
-              )}
+              {[
+                run.createdAt && { text: formatDate(run.createdAt) },
+                run.datasetName && { text: run.datasetName },
+                run.targetAgent?.title && { text: run.targetAgent.title },
+                run.targetAgent?.model && {
+                  className: styles.monoText,
+                  text: run.targetAgent.model,
+                },
+                metrics?.duration != null && {
+                  className: styles.metaHighlight,
+                  text: formatDuration(metrics.duration),
+                },
+                metrics?.totalCost != null && {
+                  className: styles.metaHighlight,
+                  text: `$${metrics.totalCost.toFixed(2)}`,
+                },
+              ]
+                .filter(Boolean)
+                .map((item, i) => (
+                  <Fragment key={i}>
+                    {i > 0 && <span className={styles.separator}>/</span>}
+                    <span className={item.className}>{item.text}</span>
+                  </Fragment>
+                ))}
             </Flexbox>
           </Flexbox>
 
@@ -269,16 +302,16 @@ const RunCard = memo<RunCardProps>(({ benchmarkId, run, onRefresh, onEdit }) => 
           {/* Pass / Fail / Error counts */}
           {hasStats && (
             <Flexbox horizontal align="center" gap={10}>
-              <span className={styles.stat} style={{ color: 'var(--ant-color-success)' }}>
+              <span className={`${styles.stat} ${styles.statSuccess}`}>
                 <Icon icon={CheckCircle2} size={14} />
                 {passedCases}
               </span>
-              <span className={styles.stat} style={{ color: 'var(--ant-color-error)' }}>
+              <span className={`${styles.stat} ${styles.statError}`}>
                 <Icon icon={XCircle} size={14} />
                 {failedCases}
               </span>
               {errorCases > 0 && (
-                <span className={styles.stat} style={{ color: 'var(--ant-color-warning)' }}>
+                <span className={`${styles.stat} ${styles.statWarning}`}>
                   <Icon icon={AlertTriangle} size={14} />
                   {errorCases}
                 </span>
@@ -297,40 +330,17 @@ const RunCard = memo<RunCardProps>(({ benchmarkId, run, onRefresh, onEdit }) => 
           {/* Actions dropdown */}
           <Dropdown menu={{ items: menuItems }} placement="bottomRight" trigger={['click']}>
             <span
-              style={{
-                alignItems: 'center',
-                borderRadius: 4,
-                color: 'var(--ant-color-text-tertiary)',
-                cursor: 'pointer',
-                display: 'flex',
-                flexShrink: 0,
-                height: 28,
-                justifyContent: 'center',
-                transition: 'all 0.2s',
-                width: 28,
-              }}
+              className={styles.dropdownTrigger}
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.color = 'var(--ant-color-text)';
-                e.currentTarget.style.background = 'var(--ant-color-fill-secondary)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.color = 'var(--ant-color-text-tertiary)';
-                e.currentTarget.style.background = 'transparent';
               }}
             >
               <Ellipsis size={16} />
             </span>
           </Dropdown>
 
-          <Icon
-            icon={ArrowRight}
-            size={16}
-            style={{ color: 'var(--ant-color-text-tertiary)', flexShrink: 0 }}
-          />
+          <Icon className={styles.arrowIcon} icon={ArrowRight} size={16} />
         </Flexbox>
       </Card>
     </Link>
