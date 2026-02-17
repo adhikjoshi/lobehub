@@ -1,10 +1,10 @@
 // @vitest-environment node
-import { LobeChatDatabase } from '@lobechat/database';
+import { type LobeChatDatabase } from '@lobechat/database';
 import {
   agentEvalBenchmarks,
   agentEvalDatasets,
-  agentEvalRunTopics,
   agentEvalRuns,
+  agentEvalRunTopics,
   agentEvalTestCases,
   topics,
 } from '@lobechat/database/schemas';
@@ -113,7 +113,7 @@ describe('Agent Eval Router Integration Tests', () => {
             identifier: 'duplicate-test',
             name: 'Second',
             rubrics: [],
-  
+
             isSystem: false,
           }),
         ).rejects.toThrow(/already exists/);
@@ -129,14 +129,14 @@ describe('Agent Eval Router Integration Tests', () => {
             identifier: 'system-1',
             name: 'System 1',
             rubrics: [],
-  
+
             isSystem: true,
           },
           {
             identifier: 'user-1',
             name: 'User 1',
             rubrics: [],
-  
+
             isSystem: false,
           },
         ]);
@@ -156,14 +156,14 @@ describe('Agent Eval Router Integration Tests', () => {
             identifier: 'system-1',
             name: 'System 1',
             rubrics: [],
-  
+
             isSystem: true,
           },
           {
             identifier: 'user-1',
             name: 'User 1',
             rubrics: [],
-  
+
             isSystem: false,
           },
         ]);
@@ -266,7 +266,7 @@ describe('Agent Eval Router Integration Tests', () => {
             identifier: 'system-benchmark',
             name: 'System',
             rubrics: [],
-  
+
             isSystem: true,
           })
           .returning();
@@ -363,7 +363,7 @@ describe('Agent Eval Router Integration Tests', () => {
             identifier: 'benchmark-2',
             name: 'Benchmark 2',
             rubrics: [],
-  
+
             isSystem: false,
           })
           .returning();
@@ -542,7 +542,6 @@ describe('Agent Eval Router Integration Tests', () => {
           content: {
             input: 'What is AI?',
             expected: 'Artificial Intelligence',
-            context: { difficulty: 'easy' },
           },
           metadata: { source: 'manual' },
           sortOrder: 1,
@@ -1135,7 +1134,7 @@ describe('Agent Eval Router Integration Tests', () => {
               passedCases: 10,
               failedCases: 0,
               averageScore: 0.95,
-              passRate: 1.0,
+              passRate: 1,
             },
             updatedAt: new Date(),
           })
@@ -1148,7 +1147,7 @@ describe('Agent Eval Router Integration Tests', () => {
           passedCases: 10,
           failedCases: 0,
           averageScore: 0.95,
-          passRate: 1.0,
+          passRate: 1,
         });
       });
     });

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { EvalContextInjector } from '../EvalContextInjector';
+import { EvalContextSystemInjector } from '../EvalContextSystemInjector';
 
-describe('EvalContextInjector', () => {
+describe('EvalContextSystemInjector', () => {
   it('should append envPrompt to existing system message', async () => {
-    const provider = new EvalContextInjector({
+    const provider = new EvalContextSystemInjector({
       enabled: true,
       evalContext: { envPrompt: 'You are in a test environment.' },
     });
@@ -51,7 +51,7 @@ describe('EvalContextInjector', () => {
   });
 
   it('should create new system message when none exists', async () => {
-    const provider = new EvalContextInjector({
+    const provider = new EvalContextSystemInjector({
       enabled: true,
       evalContext: { envPrompt: 'You are in a test environment.' },
     });
@@ -94,7 +94,7 @@ describe('EvalContextInjector', () => {
   });
 
   it('should skip injection when enabled is false', async () => {
-    const provider = new EvalContextInjector({
+    const provider = new EvalContextSystemInjector({
       enabled: false,
       evalContext: { envPrompt: 'You are in a test environment.' },
     });
@@ -131,7 +131,7 @@ describe('EvalContextInjector', () => {
   });
 
   it('should skip injection when envPrompt is empty', async () => {
-    const provider = new EvalContextInjector({
+    const provider = new EvalContextSystemInjector({
       enabled: true,
       evalContext: { envPrompt: '' },
     });
@@ -168,7 +168,7 @@ describe('EvalContextInjector', () => {
   });
 
   it('should skip injection when evalContext is undefined', async () => {
-    const provider = new EvalContextInjector({ enabled: true });
+    const provider = new EvalContextSystemInjector({ enabled: true });
 
     const context = {
       initialState: {
@@ -202,7 +202,7 @@ describe('EvalContextInjector', () => {
   });
 
   it('should not modify original context', async () => {
-    const provider = new EvalContextInjector({
+    const provider = new EvalContextSystemInjector({
       enabled: true,
       evalContext: { envPrompt: 'Test env' },
     });
@@ -235,6 +235,6 @@ describe('EvalContextInjector', () => {
     await provider.process(context);
 
     expect(context.messages[0].content).toBe(originalContent);
-    expect(context.metadata.evalContextInjected).toBeUndefined();
+    expect((context.metadata as any).evalContextInjected).toBeUndefined();
   });
 });

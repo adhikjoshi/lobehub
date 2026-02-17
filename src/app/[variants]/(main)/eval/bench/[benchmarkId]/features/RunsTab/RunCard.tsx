@@ -276,7 +276,7 @@ const RunCard = memo<RunCardProps>(({ benchmarkId, run, onRefresh, onEdit }) => 
                   text: `$${metrics.totalCost.toFixed(2)}`,
                 },
               ]
-                .filter(Boolean)
+                .filter((item): item is { className?: string; text: string } => Boolean(item))
                 .map((item, i) => (
                   <Fragment key={i}>
                     {i > 0 && <span className={styles.separator}>/</span>}

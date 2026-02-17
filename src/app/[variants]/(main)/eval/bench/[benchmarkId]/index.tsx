@@ -19,11 +19,10 @@ import {
   Volleyball,
   Zap,
 } from 'lucide-react';
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 
-import { parseAsStringEnum, useQueryState } from '@/hooks/useQueryParam';
 import { runSelectors, useEvalStore } from '@/store/eval';
 
 import BenchmarkHeader from './features/BenchmarkHeader';
@@ -49,11 +48,16 @@ const getSystemIcon = (id: string) => {
   return SYSTEM_ICONS[hash % SYSTEM_ICONS.length];
 };
 
-const styles = createStaticStyles(({ css, cssVar }) => ({
+const styles = createStaticStyles(({ css }) => ({
   container: css`
     overflow-y: auto;
     padding-block: 24px;
     padding-inline: 32px;
+  `,
+  sectionTitle: css`
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
   `,
   statCard: css`
     .ant-card-body {
@@ -69,62 +73,11 @@ const styles = createStaticStyles(({ css, cssVar }) => ({
     height: 36px;
     border-radius: 8px;
   `,
-  tabButton: css`
-    cursor: pointer;
-
-    position: relative;
-
-    display: flex;
-    gap: 8px;
-    align-items: center;
-
-    padding-block: 10px;
-    padding-inline: 16px;
-    border: none;
-    border-block-end: 2px solid transparent;
-
-    font-size: 14px;
-    font-weight: 500;
-
-    background: transparent;
-
-    transition: all 0.2s;
-
-    &[data-active='true'] {
-      border-block-end-color: ${cssVar.colorPrimary};
-      color: ${cssVar.colorText};
-    }
-
-    &[data-active='false'] {
-      color: ${cssVar.colorTextTertiary};
-
-      &:hover {
-        color: ${cssVar.colorText};
-      }
-    }
-  `,
-  tabBadge: css`
-    padding-block: 2px;
-    padding-inline: 6px;
-    border-radius: 10px;
-    font-size: 10px;
-  `,
-  tabsContainer: css`
-    display: flex;
-    gap: 4px;
-    border-block-end: 1px solid ${cssVar.colorBorderSecondary};
-  `,
 }));
 
 const BenchmarkDetail = memo(() => {
   const { t } = useTranslation('eval');
   const { benchmarkId } = useParams<{ benchmarkId: string }>();
-  const [activeTab, setActiveTab] = useQueryState(
-    'tab',
-    parseAsStringEnum(['datasets', 'runs'] as const).withDefault('datasets'),
-  );
-  const [importOpen, setImportOpen] = useState(false);
-
   const systemIcon = useMemo(
     () => (benchmarkId ? getSystemIcon(benchmarkId) : Server),
     [benchmarkId],
@@ -321,67 +274,18 @@ const BenchmarkDetail = memo(() => {
         </Flexbox>
       )}
 
-      {/* Tabs */}
-      <div className={styles.tabsContainer}>
-        <button
-          className={styles.tabButton}
-          data-active={activeTab === 'datasets'}
-          onClick={() => setActiveTab('datasets')}
-        >
-          {t('benchmark.detail.tabs.datasets')}
-          <span
-            className={styles.tabBadge}
-            style={{
-              backgroundColor:
-                activeTab === 'datasets'
-                  ? 'var(--ant-color-primary-bg)'
-                  : 'var(--ant-color-fill-secondary)',
-              color:
-                activeTab === 'datasets'
-                  ? 'var(--ant-color-primary)'
-                  : 'var(--ant-color-text-tertiary)',
-            }}
-          >
-            {datasets.length}
-          </span>
-        </button>
-        <button
-          className={styles.tabButton}
-          data-active={activeTab === 'runs'}
-          onClick={() => setActiveTab('runs')}
-        >
-          {t('benchmark.detail.tabs.runs')}
-          <span
-            className={styles.tabBadge}
-            style={{
-              backgroundColor:
-                activeTab === 'runs'
-                  ? 'var(--ant-color-primary-bg)'
-                  : 'var(--ant-color-fill-secondary)',
-              color:
-                activeTab === 'runs'
-                  ? 'var(--ant-color-primary)'
-                  : 'var(--ant-color-text-tertiary)',
-            }}
-          >
-            {runList.length}
-          </span>
-        </button>
-      </div>
+      {/* Evaluations Section */}
+      <h3 className={styles.sectionTitle}>{t('benchmark.detail.tabs.runs')}</h3>
+      <RunsTab benchmarkId={benchmarkId!} />
 
-      {/* Tab Content */}
-      {activeTab === 'datasets' ? (
-        <DatasetsTab
-          benchmarkId={benchmarkId!}
-          datasets={datasets}
-          onImport={() => setImportOpen(true)}
-          onRefresh={handleRefreshDatasets}
-        />
-      ) : (
-        <RunsTab benchmarkId={benchmarkId!} />
-      )}
-
-      {/* DatasetImportModal is handled inside DatasetsTab */}
+      {/* Datasets Section */}
+      <h3 className={styles.sectionTitle}>{t('benchmark.detail.tabs.datasets')}</h3>
+      <DatasetsTab
+        benchmarkId={benchmarkId!}
+        datasets={datasets}
+        onImport={() => {}}
+        onRefresh={handleRefreshDatasets}
+      />
     </Flexbox>
   );
 });

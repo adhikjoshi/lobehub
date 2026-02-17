@@ -161,7 +161,7 @@ export class AgentEvalRunService {
     // Update run metrics with completedCases for real-time progress tracking
     await this.runModel.update(runId, {
       metrics: {
-        ...run.metrics,
+        ...(run.metrics as EvalRunMetrics),
         completedCases: completedCount,
       },
     });

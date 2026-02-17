@@ -58,8 +58,8 @@ const useStyles = createStyles(({ css, token }) => ({
     background: ${token.geekblue1};
   `,
   icon2: css`
-    inset-block-start: 82px;
-    inset-inline-start: 32px;
+    inset-block-start: 100px;
+    inset-inline-start: 0;
     color: ${token.colorSuccess};
     background: ${token.colorSuccessBg};
   `,

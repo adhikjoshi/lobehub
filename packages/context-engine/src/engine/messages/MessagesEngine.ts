@@ -22,7 +22,7 @@ import {
 } from '../../processors';
 import {
   AgentBuilderContextInjector,
-  EvalContextInjector,
+  EvalContextSystemInjector,
   GroupAgentBuilderContextInjector,
   GroupContextInjector,
   GTDPlanInjector,
@@ -154,7 +154,7 @@ export class MessagesEngine {
       new SystemRoleInjector({ systemRole }),
 
       // 1b. Eval context injection (appends envPrompt to system message)
-      new EvalContextInjector({ enabled: !!evalContext?.envPrompt, evalContext }),
+      new EvalContextSystemInjector({ enabled: !!evalContext?.envPrompt, evalContext }),
 
       // =============================================
       // Phase 2: First User Message Context Injection

@@ -121,11 +121,11 @@ const CaseHeader = memo<CaseHeaderProps>(
             <span style={{ fontSize: 12 }}>{runName}</span>
           </Flexbox>
           <Flexbox horizontal align="center" gap={8}>
-            <ActionIcon disable={!onPrev} icon={ChevronLeft} size="small" onClick={onPrev} />
+            <ActionIcon disabled={!onPrev} icon={ChevronLeft} size="small" onClick={onPrev} />
             <Typography.Title level={5} style={{ fontSize: 20, margin: 0 }}>
               #{caseNumber}
             </Typography.Title>
-            <ActionIcon disable={!onNext} icon={ChevronRight} size="small" onClick={onNext} />
+            <ActionIcon disabled={!onNext} icon={ChevronRight} size="small" onClick={onNext} />
             {passed !== undefined && passed !== null && (
               <Tag color={passed ? 'success' : 'error'}>
                 {passed ? t('table.filter.passed') : t('table.filter.failed')}

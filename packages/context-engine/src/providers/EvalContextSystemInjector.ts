@@ -3,13 +3,13 @@ import debug from 'debug';
 import { BaseProvider } from '../base/BaseProvider';
 import type { PipelineContext, ProcessorOptions } from '../types';
 
-const log = debug('context-engine:provider:EvalContextInjector');
+const log = debug('context-engine:provider:EvalContextSystemInjector');
 
 export interface EvalContext {
   envPrompt?: string;
 }
 
-export interface EvalContextInjectorConfig {
+export interface EvalContextSystemInjectorConfig {
   enabled?: boolean;
   evalContext?: EvalContext;
 }
@@ -20,11 +20,11 @@ export interface EvalContextInjectorConfig {
  * or creates a new system message if none exists.
  * Should run after SystemRoleInjector in the pipeline.
  */
-export class EvalContextInjector extends BaseProvider {
-  readonly name = 'EvalContextInjector';
+export class EvalContextSystemInjector extends BaseProvider {
+  readonly name = 'EvalContextSystemInjector';
 
   constructor(
-    private config: EvalContextInjectorConfig,
+    private config: EvalContextSystemInjectorConfig,
     options: ProcessorOptions = {},
   ) {
     super(options);

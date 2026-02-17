@@ -10,7 +10,7 @@ import {
 } from '../../../schemas';
 import { AgentEvalTestCaseModel } from '../testCase';
 
-let serverDB = await getTestDB();
+const serverDB = await getTestDB();
 
 const userId = 'testcase-test-user';
 const testCaseModel = new AgentEvalTestCaseModel(serverDB, userId);
@@ -358,7 +358,6 @@ describe('AgentEvalTestCaseModel', () => {
           content: {
             input: 'Original Input',
             expected: 'Original Expected',
-            context: { difficulty: 'easy' },
           },
           sortOrder: 1,
         })
@@ -368,7 +367,6 @@ describe('AgentEvalTestCaseModel', () => {
         content: {
           input: 'Original Input',
           expected: 'Updated Expected',
-          context: { difficulty: 'easy' },
         },
       });
 
