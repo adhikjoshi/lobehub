@@ -4,7 +4,7 @@ import debug from 'debug';
 import { AgentEvalRunTopicModel } from '@/database/models/agentEval';
 import type { LobeChatDatabase } from '@/database/type';
 
-const log = debug('lobe-cloud:workflows:agent-eval-run');
+const log = debug('lobe-server:workflows:agent-eval-run');
 
 // Workflow paths
 const WORKFLOW_PATHS = {
@@ -58,6 +58,7 @@ export interface OnTrajectoryCompletePayload {
   status: string;
   steps?: number;
   testCaseId: string;
+  totalTokens?: number;
   userId: string;
 }
 

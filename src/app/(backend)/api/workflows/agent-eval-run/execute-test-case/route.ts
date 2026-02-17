@@ -5,7 +5,7 @@ import { AgentEvalRunModel } from '@/database/models/agentEval';
 import { getServerDB } from '@/database/server';
 import { AgentEvalRunWorkflow, type ExecuteTestCasePayload } from '@/server/workflows/agentEvalRun';
 
-const log = debug('lobe-cloud:workflows:execute-test-case');
+const log = debug('lobe-server:workflows:execute-test-case');
 
 /**
  * Execute test case workflow - manages K executions of a single test case

@@ -1,28 +1,53 @@
 'use client';
 
 import type { EvalRunTopicResult } from '@lobechat/types';
-import { ActionIcon, Flexbox, Tag } from '@lobehub/ui';
+import { formatCost, formatShortenNumber } from '@lobechat/utils';
+import { Flexbox, Tag } from '@lobehub/ui';
 import { Typography } from 'antd';
 import { createStyles } from 'antd-style';
-import { ArrowLeft, Clock, DollarSign, Footprints } from 'lucide-react';
+import { ArrowLeft, Clock, DollarSign, Footprints, Hash } from 'lucide-react';
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const useStyles = createStyles(({ css, token }) => ({
+  backLink: css`
+    cursor: pointer;
+    color: ${token.colorTextTertiary};
+
+    &:hover {
+      color: ${token.colorText};
+    }
+  `,
   header: css`
+    padding-inline: 16px;
     border-block-end: 1px solid ${token.colorBorderSecondary};
   `,
   metricCard: css`
-    padding-block: 4px;
-    padding-inline: 12px;
+    gap: 8px;
+
+    padding-block: 6px;
+    padding-inline: 8px 16px;
     border-radius: ${token.borderRadiusSM}px;
 
     font-size: 12px;
 
+    background: ${token.colorFillQuaternary};
+  `,
+  metricIcon: css`
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 28px;
+    height: 28px;
+    border-radius: ${token.borderRadiusSM}px;
+
+    color: ${token.colorTextTertiary};
+
     background: ${token.colorFillTertiary};
   `,
   metricLabel: css`
-    font-size: 12px;
+    font-size: 11px;
     line-height: 1;
     color: ${token.colorTextTertiary};
   `,
@@ -33,28 +58,42 @@ const useStyles = createStyles(({ css, token }) => ({
     line-height: 1.4;
     color: ${token.colorText};
   `,
-  score: css`
-    margin: 0;
-    font-family: monospace;
-    font-size: 20px;
-    font-weight: 600;
-  `,
 }));
 
 interface CaseHeaderProps {
+  caseNumber: number;
   evalResult?: EvalRunTopicResult | null;
   onBack: () => void;
   passed?: boolean | null;
-  score?: number | null;
+  runName: string;
 }
 
-const CaseHeader = memo<CaseHeaderProps>(({ passed, score, evalResult, onBack }) => {
+const CaseHeader = memo<CaseHeaderProps>(({ passed, caseNumber, runName, evalResult, onBack }) => {
   const { t } = useTranslation('eval');
   const { styles } = useStyles();
 
-  const duration = evalResult?.duration;
-  const steps = evalResult?.steps;
-  const cost = evalResult?.cost;
+  const metrics = [
+    {
+      icon: Clock,
+      label: t('caseDetail.duration'),
+      value: evalResult?.duration != null ? `${(evalResult.duration / 1000).toFixed(1)}s` : null,
+    },
+    {
+      icon: Footprints,
+      label: t('caseDetail.steps'),
+      value: evalResult?.steps != null ? String(evalResult.steps) : null,
+    },
+    {
+      icon: DollarSign,
+      label: t('caseDetail.cost'),
+      value: evalResult?.cost != null ? `$${formatCost(evalResult.cost)}` : null,
+    },
+    {
+      icon: Hash,
+      label: t('caseDetail.tokens'),
+      value: evalResult?.totalTokens != null ? formatShortenNumber(evalResult.totalTokens) : null,
+    },
+  ].filter((m) => m.value !== null);
 
   return (
     <Flexbox
@@ -63,50 +102,37 @@ const CaseHeader = memo<CaseHeaderProps>(({ passed, score, evalResult, onBack })
       className={styles.header}
       gap={16}
       justify="space-between"
-      padding="12px 24px"
+      padding={12}
     >
-      <Flexbox horizontal align="center" gap={12}>
-        <ActionIcon icon={ArrowLeft} size="small" onClick={onBack} />
-        {passed !== undefined && passed !== null && (
-          <Tag color={passed ? 'success' : 'error'}>
-            {passed ? t('table.filter.passed') : t('table.filter.failed')}
-          </Tag>
-        )}
-        {score !== undefined && score !== null && (
-          <Typography.Title className={styles.score} level={4}>
-            {score.toFixed(2)}
+      <Flexbox gap={2}>
+        <Flexbox horizontal align="center" className={styles.backLink} gap={4} onClick={onBack}>
+          <ArrowLeft size={12} />
+          <span style={{ fontSize: 12 }}>{runName}</span>
+        </Flexbox>
+        <Flexbox horizontal align="center" gap={8}>
+          <Typography.Title level={5} style={{ fontSize: 20, margin: 0 }}>
+            #{caseNumber}
           </Typography.Title>
-        )}
+          {passed !== undefined && passed !== null && (
+            <Tag color={passed ? 'success' : 'error'}>
+              {passed ? t('table.filter.passed') : t('table.filter.failed')}
+            </Tag>
+          )}
+        </Flexbox>
       </Flexbox>
 
       <Flexbox horizontal align="center" gap={8}>
-        {duration !== undefined && duration !== null && (
-          <Flexbox horizontal align="center" className={styles.metricCard} gap={6}>
-            <Clock size={14} />
+        {metrics.map((m) => (
+          <Flexbox horizontal align="center" className={styles.metricCard} key={m.label}>
+            <div className={styles.metricIcon}>
+              <m.icon size={14} />
+            </div>
             <Flexbox gap={0}>
-              <span className={styles.metricLabel}>{t('caseDetail.duration')}</span>
-              <span className={styles.metricValue}>{(duration / 1000).toFixed(1)}s</span>
+              <span className={styles.metricLabel}>{m.label}</span>
+              <span className={styles.metricValue}>{m.value}</span>
             </Flexbox>
           </Flexbox>
-        )}
-        {steps !== undefined && steps !== null && (
-          <Flexbox horizontal align="center" className={styles.metricCard} gap={6}>
-            <Footprints size={14} />
-            <Flexbox gap={0}>
-              <span className={styles.metricLabel}>{t('caseDetail.steps')}</span>
-              <span className={styles.metricValue}>{steps}</span>
-            </Flexbox>
-          </Flexbox>
-        )}
-        {cost !== undefined && cost !== null && (
-          <Flexbox horizontal align="center" className={styles.metricCard} gap={6}>
-            <DollarSign size={14} />
-            <Flexbox gap={0}>
-              <span className={styles.metricLabel}>{t('caseDetail.cost')}</span>
-              <span className={styles.metricValue}>${cost.toFixed(4)}</span>
-            </Flexbox>
-          </Flexbox>
-        )}
+        ))}
       </Flexbox>
     </Flexbox>
   );

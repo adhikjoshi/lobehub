@@ -234,7 +234,7 @@ const RunCreateModal = memo<RunCreateModalProps>(({ open, onClose, benchmarkId, 
           />
         </Form.Item>
 
-        <Accordion>
+        <Accordion defaultExpandedKeys={[]}>
           <AccordionItem
             itemKey="advanced"
             paddingBlock={6}

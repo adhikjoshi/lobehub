@@ -1,5 +1,10 @@
 import { evaluate } from '@lobechat/eval-rubric';
-import type { EvalRunMetrics, EvalRunTopicResult } from '@lobechat/types';
+import type {
+  EvalBenchmarkRubric,
+  EvalRunMetrics,
+  EvalRunTopicResult,
+  RubricType,
+} from '@lobechat/types';
 import { serve } from '@upstash/workflow/nextjs';
 import debug from 'debug';
 
@@ -13,7 +18,7 @@ import { MessageModel } from '@/database/models/message';
 import { getServerDB } from '@/database/server';
 import { type FinalizeRunPayload } from '@/server/workflows/agentEvalRun';
 
-const log = debug('lobe-cloud:workflows:finalize-run');
+const log = debug('lobe-server:workflows:finalize-run');
 
 /**
  * Finalize run workflow - evaluates agent outputs and updates run metrics
@@ -49,17 +54,24 @@ export const { POST } = serve<FinalizeRunPayload>(
       return { error: 'Run not found', success: false };
     }
 
-    // Step 2: Get benchmark rubrics via dataset → benchmark chain
-    const benchmark = await context.run('agent-eval-run:get-benchmark', async () => {
+    // Step 2: Get benchmark rubrics + dataset evalMode via dataset → benchmark chain
+    const evalContext = await context.run('agent-eval-run:get-eval-context', async () => {
       const datasetModel = new AgentEvalDatasetModel(db, userId);
       const dataset = await datasetModel.findById(run.datasetId);
       if (!dataset) return null;
 
       const benchmarkModel = new AgentEvalBenchmarkModel(db, userId);
-      return benchmarkModel.findById(dataset.benchmarkId);
+      const benchmark = await benchmarkModel.findById(dataset.benchmarkId);
+      if (!benchmark) return null;
+
+      return {
+        benchmark,
+        datasetEvalConfig: dataset.evalConfig,
+        datasetEvalMode: dataset.evalMode,
+      };
     });
 
-    if (!benchmark) {
+    if (!evalContext) {
       // No benchmark found — mark run as failed
       await context.run('agent-eval-run:mark-failed', async () => {
         const runModel = new AgentEvalRunModel(db, userId);
@@ -68,13 +80,15 @@ export const { POST } = serve<FinalizeRunPayload>(
       return { error: 'Benchmark not found for dataset', success: false };
     }
 
-    const rubrics = benchmark.rubrics;
+    const { benchmark, datasetEvalMode, datasetEvalConfig } = evalContext;
+    const benchmarkRubrics = benchmark.rubrics;
     const passThreshold = (run.config?.passThreshold as number) ?? 0.6;
 
     log(
-      'Using benchmark: id=%s rubrics=%d passThreshold=%d',
+      'Using benchmark: id=%s rubrics=%d datasetEvalMode=%s passThreshold=%d',
       benchmark.id,
-      rubrics.length,
+      benchmarkRubrics.length,
+      datasetEvalMode ?? 'none',
       passThreshold,
     );
 
@@ -96,6 +110,7 @@ export const { POST } = serve<FinalizeRunPayload>(
       let totalScore = 0;
       let totalDuration = 0;
       let totalCost = 0;
+      let totalTokens = 0;
       const rubricScoreAcc: Record<string, { sum: number; count: number }> = {};
 
       for (const runTopic of runTopics) {
@@ -104,6 +119,7 @@ export const { POST } = serve<FinalizeRunPayload>(
         // Accumulate runtime metrics from on-trajectory-complete
         if (existingResult?.duration) totalDuration += existingResult.duration;
         if (existingResult?.cost) totalCost += existingResult.cost;
+        if (existingResult?.totalTokens) totalTokens += existingResult.totalTokens;
 
         // Get messages for this topic
         const messages = await messageModel.query({ topicId: runTopic.topicId });
@@ -126,8 +142,27 @@ export const { POST } = serve<FinalizeRunPayload>(
         const testCase = runTopic.testCase;
         if (!testCase) continue;
 
+        // Resolve rubrics: TestCase evalMode > Dataset evalMode > Benchmark rubrics
+        const evalMode = (testCase.evalMode ?? datasetEvalMode) as RubricType | null | undefined;
+        const evalConfig = testCase.evalConfig ?? datasetEvalConfig;
+
+        let effectiveRubrics: EvalBenchmarkRubric[];
+        if (evalMode) {
+          effectiveRubrics = [
+            {
+              config: (evalConfig ?? {}) as unknown as EvalBenchmarkRubric['config'],
+              id: `eval-mode-${evalMode}`,
+              name: evalMode,
+              type: evalMode,
+              weight: 1,
+            },
+          ];
+        } else {
+          effectiveRubrics = benchmarkRubrics;
+        }
+
         // Run evaluation
-        const result = evaluate(lastAssistantMsg.content, testCase.content, rubrics, {
+        const result = evaluate(lastAssistantMsg.content, testCase.content, effectiveRubrics, {
           passThreshold,
         });
 
@@ -180,6 +215,7 @@ export const { POST } = serve<FinalizeRunPayload>(
         rubricScores,
         totalCases,
         totalCost: totalCost || undefined,
+        totalTokens: totalTokens || undefined,
       } satisfies EvalRunMetrics;
     });
 

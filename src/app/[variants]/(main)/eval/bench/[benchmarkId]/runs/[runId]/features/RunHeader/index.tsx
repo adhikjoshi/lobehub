@@ -3,7 +3,7 @@
 import { SESSION_CHAT_URL } from '@lobechat/const';
 import type { AgentEvalRunDetail } from '@lobechat/types';
 import { ActionIcon, Avatar, Flexbox } from '@lobehub/ui';
-import { App, Button, Card, Popconfirm, Progress, Typography } from 'antd';
+import { App, Button, Card, Progress, Typography } from 'antd';
 import { ArrowLeft, ChevronDown, ChevronUp, Pencil, Play, Square, Trash2 } from 'lucide-react';
 import { memo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -44,13 +44,27 @@ const RunHeader = memo<RunHeaderProps>(({ run, benchmarkId, hideStart }) => {
       ? Math.round(((metrics.passedCases + metrics.failedCases) / metrics.totalCases) * 100)
       : 0;
 
-  const handleAbort = async () => {
-    await abortRun(run.id);
+  const handleAbort = () => {
+    modal.confirm({
+      content: t('run.actions.abort.confirm'),
+      okButtonProps: { danger: true },
+      okText: t('run.actions.abort'),
+      onOk: () => abortRun(run.id),
+      title: t('run.actions.abort'),
+    });
   };
 
-  const handleDelete = async () => {
-    await deleteRun(run.id);
-    navigate(`/eval/bench/${benchmarkId}`);
+  const handleDelete = () => {
+    modal.confirm({
+      content: t('run.actions.delete.confirm'),
+      okButtonProps: { danger: true },
+      okText: t('run.actions.delete'),
+      onOk: async () => {
+        await deleteRun(run.id);
+        navigate(`/eval/bench/${benchmarkId}`);
+      },
+      title: t('run.actions.delete'),
+    });
   };
 
   const handleStart = () => {
@@ -113,7 +127,7 @@ const RunHeader = memo<RunHeaderProps>(({ run, benchmarkId, hideStart }) => {
       {/* Header Card */}
       <Card styles={{ body: { padding: 20 } }}>
         {/* Title row */}
-        <Flexbox horizontal align="start" justify="space-between" style={{ marginBottom: 16 }}>
+        <Flexbox horizontal align="center" justify="space-between" style={{ marginBottom: 16 }}>
           <Flexbox gap={4}>
             <Flexbox horizontal align="center" gap={8}>
               <Typography.Title level={4} style={{ margin: 0 }}>
@@ -194,18 +208,24 @@ const RunHeader = memo<RunHeaderProps>(({ run, benchmarkId, hideStart }) => {
               onClick={() => setEditOpen(true)}
             />
             {isActive && (
-              <Popconfirm title={t('run.actions.abort.confirm')} onConfirm={handleAbort}>
-                <ActionIcon icon={Square} size="small" title={t('run.actions.abort')} />
-              </Popconfirm>
+              <ActionIcon
+                icon={Square}
+                size="small"
+                title={t('run.actions.abort')}
+                onClick={handleAbort}
+              />
             )}
-            <Popconfirm title={t('run.actions.delete.confirm')} onConfirm={handleDelete}>
-              <ActionIcon icon={Trash2} size="small" title={t('run.actions.delete')} />
-            </Popconfirm>
+            <ActionIcon
+              icon={Trash2}
+              size="small"
+              title={t('run.actions.delete')}
+              onClick={handleDelete}
+            />
           </Flexbox>
         </Flexbox>
 
-        {/* Progress bar */}
-        {metrics && metrics.totalCases > 0 && (
+        {/* Progress bar — hide when complete */}
+        {metrics && metrics.totalCases > 0 && progress < 100 && (
           <div style={{ marginBottom: 16 }}>
             <Flexbox
               horizontal

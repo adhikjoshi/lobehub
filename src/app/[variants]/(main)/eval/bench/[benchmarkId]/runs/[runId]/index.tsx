@@ -1,8 +1,7 @@
 'use client';
 
-import { Empty, Flexbox } from '@lobehub/ui';
+import { Flexbox } from '@lobehub/ui';
 import { Card, Typography } from 'antd';
-import { BarChartBig } from 'lucide-react';
 import { memo, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
@@ -10,7 +9,7 @@ import { useParams } from 'react-router-dom';
 import { runSelectors, useEvalStore } from '@/store/eval';
 
 import CaseResultsTable from './features/CaseResultsTable';
-import StatusDonut from './features/Charts/StatusDonut';
+import BenchmarkCharts from './features/Charts/BenchmarkCharts';
 import IdleState from './features/IdleState';
 import PendingState from './features/PendingState';
 import RunHeader from './features/RunHeader';
@@ -50,39 +49,26 @@ const RunDetail = memo(() => {
     runDetail.status === 'completed' ||
     runDetail.status === 'failed' ||
     runDetail.status === 'aborted';
-  const hasMetrics =
-    runDetail.metrics && (runDetail.metrics.passedCases > 0 || runDetail.metrics.failedCases > 0);
 
   return (
     <Flexbox gap={24} padding={24} style={{ margin: '0 auto', maxWidth: 1200, width: '100%' }}>
       <RunHeader benchmarkId={benchmarkId!} hideStart={!hasResults} run={runDetail} />
 
       {isFinished && (
-        <>
+        <Card
+          styles={{
+            body: { display: 'flex', flexDirection: 'column', gap: 20, padding: 20 },
+            header: { minHeight: 'auto', padding: '12px 20px' },
+          }}
+          title={
+            <Typography.Text strong style={{ fontSize: 14 }}>
+              {t('run.detail.report')}
+            </Typography.Text>
+          }
+        >
           <StatsCards metrics={runDetail.metrics ?? undefined} />
-
-          {/* Charts */}
-          <Card
-            styles={{
-              body: { padding: 20 },
-              header: { minHeight: 'auto', padding: '12px 20px' },
-            }}
-            title={
-              <Typography.Text strong style={{ fontSize: 14 }}>
-                {t('run.detail.charts')}
-              </Typography.Text>
-            }
-          >
-            {hasMetrics ? (
-              <StatusDonut
-                failedCases={runDetail.metrics!.failedCases}
-                passedCases={runDetail.metrics!.passedCases}
-              />
-            ) : (
-              <Empty description={t('run.detail.noChartData')} icon={BarChartBig} />
-            )}
-          </Card>
-        </>
+          {hasResults && <BenchmarkCharts results={runResults.results} />}
+        </Card>
       )}
 
       {/* Case Results */}

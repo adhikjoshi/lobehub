@@ -12,7 +12,7 @@ import { appEnv } from '@/envs/app';
 import { AiAgentService } from '@/server/services/aiAgent';
 import { type RunAgentTrajectoryPayload } from '@/server/workflows/agentEvalRun';
 
-const log = debug('lobe-cloud:workflows:run-agent-trajectory');
+const log = debug('lobe-server:workflows:run-agent-trajectory');
 
 /**
  * Run agent trajectory workflow - executes a single agent runtime call

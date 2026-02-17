@@ -5,7 +5,7 @@ import { AgentEvalRunModel, AgentEvalTestCaseModel } from '@/database/models/age
 import { getServerDB } from '@/database/server';
 import { AgentEvalRunWorkflow, type RunBenchmarkPayload } from '@/server/workflows/agentEvalRun';
 
-const log = debug('lobe-cloud:workflows:run-benchmark');
+const log = debug('lobe-server:workflows:run-benchmark');
 
 /**
  * Run benchmark workflow - entry point for agent eval run execution

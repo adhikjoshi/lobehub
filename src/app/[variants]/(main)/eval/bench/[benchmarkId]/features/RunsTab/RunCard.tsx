@@ -6,8 +6,6 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
-  Clock,
-  DollarSign,
   Ellipsis,
   Pencil,
   Play,
@@ -22,6 +20,17 @@ import { Link } from 'react-router-dom';
 import { useEvalStore } from '@/store/eval';
 
 import StatusBadge from '../../../../features/StatusBadge';
+
+const formatDuration = (ms: number): string => {
+  const totalSeconds = Math.floor(ms / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  if (minutes > 0) return `${minutes}m ${seconds}s`;
+  return `${seconds}s`;
+};
 
 const styles = createStaticStyles(({ css, cssVar }) => ({
   card: css`
@@ -39,6 +48,10 @@ const styles = createStaticStyles(({ css, cssVar }) => ({
     font-size: 12px;
     color: ${cssVar.colorTextTertiary};
   `,
+  metaHighlight: css`
+    font-size: 12px;
+    color: ${cssVar.colorTextSecondary};
+  `,
   name: css`
     overflow: hidden;
 
@@ -48,11 +61,16 @@ const styles = createStaticStyles(({ css, cssVar }) => ({
     text-overflow: ellipsis;
     white-space: nowrap;
   `,
-  score: css`
+  passRate: css`
     font-family: monospace;
-    font-size: 14px;
-    font-weight: 600;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.2;
     color: ${cssVar.colorText};
+  `,
+  passRateLabel: css`
+    font-size: 10px;
+    color: ${cssVar.colorTextTertiary};
   `,
   separator: css`
     color: ${cssVar.colorBorder};
@@ -79,12 +97,14 @@ const RunCard = memo<RunCardProps>(({ benchmarkId, run, onRefresh, onEdit }) => 
   const startRun = useEvalStore((s) => s.startRun);
   const abortRun = useEvalStore((s) => s.abortRun);
 
-  const totalCases = run.totalCases ?? 0;
-  const completedCases = run.completedCases ?? 0;
-  const passCount = run.passCount ?? 0;
-  const errorCount = run.errorCount ?? 0;
+  const metrics = run.metrics;
+  const totalCases = metrics?.totalCases ?? 0;
+  const passedCases = metrics?.passedCases ?? 0;
+  const failedCases = metrics?.failedCases ?? 0;
+  const completedCases = passedCases + failedCases;
+  const errorCases = totalCases - completedCases;
   const progress = totalCases > 0 ? (completedCases / totalCases) * 100 : 0;
-  const passRate = completedCases > 0 ? (passCount / completedCases) * 100 : 0;
+  const passRate = metrics?.passRate != null ? metrics.passRate * 100 : 0;
   const hasStats = (run.status === 'completed' || run.status === 'running') && completedCases > 0;
   const canStart = run.status === 'idle' || run.status === 'failed' || run.status === 'aborted';
   const isActive = run.status === 'running' || run.status === 'pending';
@@ -199,29 +219,43 @@ const RunCard = memo<RunCardProps>(({ benchmarkId, run, onRefresh, onEdit }) => 
               <StatusBadge status={run.status} />
             </Flexbox>
             <Flexbox horizontal align="center" className={styles.meta} gap={4}>
-              {run.datasetName && <span>{run.datasetName}</span>}
-              {run.datasetName && run.targetAgent?.title && (
-                <span className={styles.separator}>/</span>
+              {run.createdAt && <span>{formatDate(run.createdAt)}</span>}
+              {run.datasetName && (
+                <>
+                  <span className={styles.separator}>/</span>
+                  <span>{run.datasetName}</span>
+                </>
               )}
-              {run.targetAgent?.title && <span>{run.targetAgent.title}</span>}
+              {run.targetAgent?.title && (
+                <>
+                  <span className={styles.separator}>/</span>
+                  <span>{run.targetAgent.title}</span>
+                </>
+              )}
               {run.targetAgent?.model && (
                 <>
                   <span className={styles.separator}>/</span>
                   <span style={{ fontFamily: 'monospace' }}>{run.targetAgent.model}</span>
                 </>
               )}
-              {run.createdAt && (
+              {metrics?.duration != null && (
                 <>
                   <span className={styles.separator}>/</span>
-                  <span>{formatDate(run.createdAt)}</span>
+                  <span className={styles.metaHighlight}>{formatDuration(metrics.duration)}</span>
+                </>
+              )}
+              {metrics?.totalCost != null && (
+                <>
+                  <span className={styles.separator}>/</span>
+                  <span className={styles.metaHighlight}>${metrics.totalCost.toFixed(2)}</span>
                 </>
               )}
             </Flexbox>
           </Flexbox>
 
-          {/* Center: Progress (visible for running) */}
-          {run.status === 'running' && (
-            <Flexbox gap={4} style={{ width: 144 }}>
+          {/* Progress (only for incomplete runs) */}
+          {totalCases > 0 && run.status !== 'completed' && (
+            <Flexbox gap={4} style={{ width: 160 }}>
               <Flexbox horizontal align="center" justify="space-between">
                 <span className={styles.meta}>
                   {completedCases}/{totalCases}
@@ -232,42 +266,31 @@ const RunCard = memo<RunCardProps>(({ benchmarkId, run, onRefresh, onEdit }) => 
             </Flexbox>
           )}
 
-          {/* Right: Stats */}
+          {/* Pass / Fail / Error counts */}
           {hasStats && (
-            <Flexbox horizontal align="center" gap={12}>
+            <Flexbox horizontal align="center" gap={10}>
               <span className={styles.stat} style={{ color: 'var(--ant-color-success)' }}>
                 <Icon icon={CheckCircle2} size={14} />
-                {passCount}
+                {passedCases}
               </span>
               <span className={styles.stat} style={{ color: 'var(--ant-color-error)' }}>
                 <Icon icon={XCircle} size={14} />
-                {run.failCount ?? 0}
+                {failedCases}
               </span>
-              {errorCount > 0 && (
+              {errorCases > 0 && (
                 <span className={styles.stat} style={{ color: 'var(--ant-color-warning)' }}>
                   <Icon icon={AlertTriangle} size={14} />
-                  {errorCount}
+                  {errorCases}
                 </span>
               )}
-              <Flexbox gap={2} style={{ minWidth: 60, textAlign: 'right' }}>
-                <span className={styles.score}>{(run.metrics?.averageScore || 0).toFixed(1)}</span>
-                <span style={{ color: 'var(--ant-color-text-tertiary)', fontSize: 10 }}>
-                  {passRate.toFixed(0)}% pass
-                </span>
-              </Flexbox>
             </Flexbox>
           )}
 
-          {/* Duration & Cost (completed only) */}
-          {run.status === 'completed' && (
-            <Flexbox horizontal align="center" className={styles.meta} gap={12}>
-              <span style={{ alignItems: 'center', display: 'flex', gap: 4 }}>
-                <Icon icon={Clock} size={12} />
-                {((run.totalDuration || 0) / 60).toFixed(1)}m
-              </span>
-              <span style={{ alignItems: 'center', display: 'flex', gap: 4 }}>
-                <Icon icon={DollarSign} size={12} />${(run.totalCost || 0).toFixed(2)}
-              </span>
+          {/* Pass rate */}
+          {hasStats && (
+            <Flexbox align="flex-end" gap={0} style={{ minWidth: 56 }}>
+              <span className={styles.passRate}>{passRate.toFixed(0)}%</span>
+              <span className={styles.passRateLabel}>pass rate</span>
             </Flexbox>
           )}
 

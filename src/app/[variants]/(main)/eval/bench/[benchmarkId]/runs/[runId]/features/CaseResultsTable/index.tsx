@@ -1,5 +1,6 @@
 'use client';
 
+import { formatCost, formatShortenNumber } from '@lobechat/utils';
 import { Flexbox, Tag } from '@lobehub/ui';
 import { Input, Select, Table } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
@@ -95,11 +96,45 @@ const CaseResultsTable = memo<CaseResultsTableProps>(({ results, benchmarkId, ru
       width: 100,
     },
     {
-      dataIndex: ['testCase', 'metadata', 'difficulty'],
-      key: 'difficulty',
-      render: (difficulty: string) =>
-        difficulty ? <Tag>{t(`difficulty.${difficulty}` as any)}</Tag> : '-',
-      title: t('table.columns.difficulty'),
+      key: 'cost',
+      render: (_: any, record: any) => {
+        const cost = record.evalResult?.cost;
+        return cost !== undefined && cost !== null ? (
+          <span
+            style={{
+              color: 'var(--ant-color-text-tertiary)',
+              fontFamily: 'monospace',
+              fontSize: 12,
+            }}
+          >
+            ${formatCost(cost)}
+          </span>
+        ) : (
+          '-'
+        );
+      },
+      title: t('caseDetail.cost'),
+      width: 100,
+    },
+    {
+      key: 'tokens',
+      render: (_: any, record: any) => {
+        const tokens = record.evalResult?.totalTokens;
+        return tokens !== undefined && tokens !== null ? (
+          <span
+            style={{
+              color: 'var(--ant-color-text-tertiary)',
+              fontFamily: 'monospace',
+              fontSize: 12,
+            }}
+          >
+            {formatShortenNumber(tokens)}
+          </span>
+        ) : (
+          '-'
+        );
+      },
+      title: t('table.columns.tokens'),
       width: 100,
     },
   ];

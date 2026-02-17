@@ -58,6 +58,7 @@ Layer 3: Single Task Execution (execute-*/generate-*)
 **Purpose**: Get statistics without triggering actual execution
 
 **Pattern**:
+
 ```typescript
 // Layer 1: Entry Point
 if (dryRun) {
@@ -73,6 +74,7 @@ if (dryRun) {
 **Use Case**: Check how many items will be processed before committing to execution
 
 **Response**:
+
 ```typescript
 {
   success: true,
@@ -89,6 +91,7 @@ if (dryRun) {
 **Purpose**: Split large batches into smaller chunks for parallel processing
 
 **Pattern**:
+
 ```typescript
 // Layer 2: Pagination
 const CHUNK_SIZE = 20;
@@ -115,6 +118,7 @@ if (itemIds.length > CHUNK_SIZE) {
 **Use Case**: Avoid hitting workflow step limits by splitting large batches
 
 **Configuration**:
+
 - `PAGE_SIZE = 50` - Items per pagination page
 - `CHUNK_SIZE = 20` - Items per fan-out chunk
 - If batch > CHUNK_SIZE, split into chunks and recursively trigger pagination
@@ -124,6 +128,7 @@ if (itemIds.length > CHUNK_SIZE) {
 **Purpose**: Execute business logic for ONE item at a time
 
 **Pattern**:
+
 ```typescript
 // Layer 3: Single Task Execution
 export const { POST } = serve<ExecutePayload>(
@@ -162,6 +167,7 @@ export const { POST } = serve<ExecutePayload>(
 ```
 
 **Key Principles**:
+
 - Each workflow execution handles **exactly ONE item**
 - Parallelism controlled by `flowControl` config
 - Multiple items processed via Layer 2 triggering multiple Layer 3 executions
@@ -203,7 +209,7 @@ For lobehub-cloud specific configurations (re-exports, cloud-only workflows, dep
 import { Client } from '@upstash/workflow';
 import debug from 'debug';
 
-const log = debug('lobe-cloud:workflows:{workflow-name}');
+const log = debug('lobe-server:workflows:{workflow-name}');
 
 // Workflow paths
 const WORKFLOW_PATHS = {
@@ -304,7 +310,7 @@ export class {WorkflowName}Workflow {
 }
 ```
 
-### 2. Layer 1: Entry Point (process-*)
+### 2. Layer 1: Entry Point (process-\*)
 
 **Purpose**: Validates prerequisites, calculates statistics, supports dryRun mode
 
@@ -331,7 +337,7 @@ export const { POST } = serve<ProcessPayload>(
     const allItemIds = await context.run('{workflow}:get-all-items', async () => {
       const db = await getServerDB();
       // Query database for eligible items
-      return items.map(item => item.id);
+      return items.map((item) => item.id);
     });
 
     console.log('[{workflow}:process] Total eligible items:', allItemIds.length);
@@ -379,9 +385,7 @@ export const { POST } = serve<ProcessPayload>(
 
     // Trigger paginate workflow
     console.log('[{workflow}:process] Triggering paginate workflow');
-    await context.run('{workflow}:trigger-paginate', () =>
-      WorkflowClass.triggerPaginateItems({}),
-    );
+    await context.run('{workflow}:trigger-paginate', () => WorkflowClass.triggerPaginateItems({}));
 
     return {
       ...result,
@@ -398,7 +402,7 @@ export const { POST } = serve<ProcessPayload>(
 );
 ```
 
-### 3. Layer 2: Pagination (paginate-*)
+### 3. Layer 2: Pagination (paginate-\*)
 
 **Purpose**: Handles cursor-based pagination, implements fanout for large batches
 
@@ -548,7 +552,7 @@ export const { POST } = serve<PaginatePayload>(
 );
 ```
 
-### 4. Layer 3: Execution (execute-*/generate-*)
+### 4. Layer 3: Execution (execute-_/generate-_)
 
 **Purpose**: Performs actual business logic
 
@@ -614,7 +618,6 @@ export const { POST } = serve<ExecutePayload>(
   },
 );
 ```
-
 
 ---
 
@@ -721,6 +724,7 @@ flowControl: {
 ```
 
 **Guidelines**:
+
 - **Layer 1**: Always use `parallelism: 1` to avoid duplicate processing
 - **Layer 2**: Moderate concurrency for pagination (typically 10-20)
 - **Layer 3**: Higher concurrency for parallel item processing (typically 5-10)
@@ -736,17 +740,14 @@ flowControl: {
 ```typescript
 // Good: Unique step names
 await Promise.all(
-  items.map((item) =>
-    context.run(`{workflow}:execute:${item.id}`, () =>
-      processItem(item),
-    ),
-  ),
+  items.map((item) => context.run(`{workflow}:execute:${item.id}`, () => processItem(item))),
 );
 
 // Bad: Same step name for all items
 await Promise.all(
   items.map((item) =>
-    context.run(`{workflow}:execute`, () => // ❌ Not unique
+    context.run(`{workflow}:execute`, () =>
+      // ❌ Not unique
       processItem(item),
     ),
   ),
@@ -842,6 +843,7 @@ describe('WorkflowName', () => {
 **Use Case**: Generate AI-powered welcome placeholders for users
 
 **Structure**:
+
 - Layer 1: `process-users` - Entry point, checks eligible users
 - Layer 2: `paginate-users` - Paginates through active users
 - Layer 3: `generate-user` - **Generates placeholders for ONE user**
@@ -849,6 +851,7 @@ describe('WorkflowName', () => {
 **Core Patterns Demonstrated**:
 
 1. **Dry-Run Mode**:
+
 ```typescript
 // Layer 1: process-users
 if (dryRun) {
@@ -861,6 +864,7 @@ if (dryRun) {
 ```
 
 2. **Fan-Out Pattern**:
+
 ```typescript
 // Layer 2: paginate-users
 if (userIds.length > CHUNK_SIZE) {
@@ -876,22 +880,22 @@ if (userIds.length > CHUNK_SIZE) {
 ```
 
 3. **Single Task Execution**:
+
 ```typescript
 // Layer 3: generate-user
-export const { POST } = serve<GenerateUserPlaceholderPayload>(
-  async (context) => {
-    const { userId } = context.requestPayload ?? {};
+export const { POST } = serve<GenerateUserPlaceholderPayload>(async (context) => {
+  const { userId } = context.requestPayload ?? {};
 
-    // Execute for ONE user only
-    const workflow = new WelcomePlaceholderWorkflow(db, userId);
-    const placeholders = await context.run('generate', () => workflow.generate());
+  // Execute for ONE user only
+  const workflow = new WelcomePlaceholderWorkflow(db, userId);
+  const placeholders = await context.run('generate', () => workflow.generate());
 
-    return { success: true, userId, placeholdersCount: placeholders.length };
-  }
-);
+  return { success: true, userId, placeholdersCount: placeholders.length };
+});
 ```
 
 **Key Features**:
+
 - ✅ Filters users who already have cached placeholders in Redis
 - ✅ Supports `paidOnly` flag to process only subscribed users
 - ✅ Supports `dryRun` mode for statistics
@@ -899,6 +903,7 @@ export const { POST } = serve<GenerateUserPlaceholderPayload>(
 - ✅ Each execution processes exactly ONE user
 
 **Files**:
+
 - `/api/workflows/welcome-placeholder/process-users/route.ts`
 - `/api/workflows/welcome-placeholder/paginate-users/route.ts`
 - `/api/workflows/welcome-placeholder/generate-user/route.ts`
@@ -909,6 +914,7 @@ export const { POST } = serve<GenerateUserPlaceholderPayload>(
 **Use Case**: Generate welcome messages and open questions for AI agents
 
 **Structure**:
+
 - Layer 1: `process-agents` - Entry point, checks eligible agents
 - Layer 2: `paginate-agents` - Paginates through active agents
 - Layer 3: `generate-agent` - **Generates welcome data for ONE agent**
@@ -916,6 +922,7 @@ export const { POST } = serve<GenerateUserPlaceholderPayload>(
 **Core Patterns Demonstrated**:
 
 1. **Dry-Run Mode**:
+
 ```typescript
 // Layer 1: process-agents
 if (dryRun) {
@@ -930,22 +937,22 @@ if (dryRun) {
 2. **Fan-Out Pattern**: Same as welcome-placeholder
 
 3. **Single Task Execution**:
+
 ```typescript
 // Layer 3: generate-agent
-export const { POST } = serve<GenerateAgentWelcomePayload>(
-  async (context) => {
-    const { agentId } = context.requestPayload ?? {};
+export const { POST } = serve<GenerateAgentWelcomePayload>(async (context) => {
+  const { agentId } = context.requestPayload ?? {};
 
-    // Execute for ONE agent only
-    const workflow = new AgentWelcomeWorkflow(db, agentId);
-    const data = await context.run('generate', () => workflow.generate());
+  // Execute for ONE agent only
+  const workflow = new AgentWelcomeWorkflow(db, agentId);
+  const data = await context.run('generate', () => workflow.generate());
 
-    return { success: true, agentId, data };
-  }
-);
+  return { success: true, agentId, data };
+});
 ```
 
 **Key Features**:
+
 - ✅ Filters agents who already have cached data in Redis
 - ✅ Supports `paidOnly` flag for subscribed users' agents only
 - ✅ Supports `dryRun` mode for statistics
@@ -953,6 +960,7 @@ export const { POST } = serve<GenerateAgentWelcomePayload>(
 - ✅ Each execution processes exactly ONE agent
 
 **Files**:
+
 - `/api/workflows/agent-welcome/process-agents/route.ts`
 - `/api/workflows/agent-welcome/paginate-agents/route.ts`
 - `/api/workflows/agent-welcome/generate-agent/route.ts`
@@ -983,6 +991,7 @@ Both workflows follow the **exact same pattern**:
    - Return success/failure
 
 The only differences are:
+
 - Entity type (users vs agents)
 - Business logic (placeholder generation vs welcome generation)
 - Data source (different database queries)
@@ -995,43 +1004,35 @@ The only differences are:
 
 ```typescript
 // Bad: Same step name when processing multiple items
-await Promise.all(
-  items.map(item => context.run('process', () => process(item)))
-);
+await Promise.all(items.map((item) => context.run('process', () => process(item))));
 ```
 
 ```typescript
 // Good: Unique step names
-await Promise.all(
-  items.map(item => context.run(`process:${item.id}`, () => process(item)))
-);
+await Promise.all(items.map((item) => context.run(`process:${item.id}`, () => process(item))));
 ```
 
 ### ❌ Don't: Forget to validate payload parameters
 
 ```typescript
 // Bad: No validation
-export const { POST } = serve<Payload>(
-  async (context) => {
-    const { itemId } = context.requestPayload ?? {};
-    const result = await process(itemId); // May fail with undefined
-  },
-);
+export const { POST } = serve<Payload>(async (context) => {
+  const { itemId } = context.requestPayload ?? {};
+  const result = await process(itemId); // May fail with undefined
+});
 ```
 
 ```typescript
 // Good: Validate early
-export const { POST } = serve<Payload>(
-  async (context) => {
-    const { itemId } = context.requestPayload ?? {};
+export const { POST } = serve<Payload>(async (context) => {
+  const { itemId } = context.requestPayload ?? {};
 
-    if (!itemId) {
-      return { success: false, error: 'Missing itemId' };
-    }
+  if (!itemId) {
+    return { success: false, error: 'Missing itemId' };
+  }
 
-    const result = await process(itemId);
-  },
-);
+  const result = await process(itemId);
+});
 ```
 
 ### ❌ Don't: Skip filtering existing items
@@ -1039,18 +1040,14 @@ export const { POST } = serve<Payload>(
 ```typescript
 // Bad: No filtering, may duplicate work
 const allItems = await getAllItems();
-await Promise.all(
-  allItems.map(item => triggerExecute(item))
-);
+await Promise.all(allItems.map((item) => triggerExecute(item)));
 ```
 
 ```typescript
 // Good: Filter existing items first
 const allItems = await getAllItems();
 const itemsNeedingProcessing = await filterExisting(allItems);
-await Promise.all(
-  itemsNeedingProcessing.map(item => triggerExecute(item))
-);
+await Promise.all(itemsNeedingProcessing.map((item) => triggerExecute(item)));
 ```
 
 ### ❌ Don't: Use inconsistent logging
@@ -1075,8 +1072,8 @@ console.log('[workflow:layer] Completed:', { itemId, result });
 
 ```bash
 # Required for all workflows
-APP_URL=https://your-app.com          # Base URL for workflow endpoints
-QSTASH_TOKEN=qstash_xxx               # QStash authentication token
+APP_URL=https://your-app.com # Base URL for workflow endpoints
+QSTASH_TOKEN=qstash_xxx      # QStash authentication token
 
 # Optional (for custom QStash URL)
 QSTASH_URL=https://custom-qstash.com # Custom QStash endpoint
@@ -1087,11 +1084,13 @@ QSTASH_URL=https://custom-qstash.com # Custom QStash endpoint
 ## Checklist for New Workflows
 
 ### Planning Phase
+
 - [ ] Identify entity to process (users, agents, items, etc.)
 - [ ] Define business logic for single item execution
 - [ ] Determine filtering logic (Redis cache, database state, etc.)
 
 ### Implementation Phase
+
 - [ ] Define payload types with proper TypeScript interfaces
 - [ ] Create workflow class with static trigger methods
 - [ ] **Layer 1**: Implement entry point with **dry-run** support
@@ -1104,6 +1103,7 @@ QSTASH_URL=https://custom-qstash.com # Custom QStash endpoint
 - [ ] Use unique context.run() step names
 
 ### Quality & Deployment
+
 - [ ] Return consistent response shapes
 - [ ] Configure cloud deployment (see [Cloud Guide](./reference/cloud.md) if using lobehub-cloud)
 - [ ] Write integration tests
@@ -1116,5 +1116,5 @@ QSTASH_URL=https://custom-qstash.com # Custom QStash endpoint
 
 - [Upstash Workflow Documentation](https://upstash.com/docs/workflow)
 - [QStash Documentation](https://upstash.com/docs/qstash)
-- [Example Workflows in Codebase](../../src/app/(backend)/api/workflows/)
+- [Example Workflows in Codebase](<../../src/app/(backend)/api/workflows/>)
 - [Workflow Classes](../../src/server/workflows/)

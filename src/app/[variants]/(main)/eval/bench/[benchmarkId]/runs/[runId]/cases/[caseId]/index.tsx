@@ -17,6 +17,7 @@ const CaseDetail = memo(() => {
     runId: string;
   }>();
   const navigate = useNavigate();
+  const runDetail = useEvalStore(runSelectors.getRunDetailById(runId!));
   const runResults = useEvalStore(runSelectors.getRunResultsById(runId!));
   const [caseResult, setCaseResult] = useState<any>(null);
 
@@ -35,9 +36,10 @@ const CaseDetail = memo(() => {
   return (
     <Flexbox height="100%" style={{ overflow: 'hidden' }}>
       <CaseHeader
+        caseNumber={(caseResult.testCase?.sortOrder ?? 0) + 1}
         evalResult={caseResult.evalResult}
         passed={caseResult.passed}
-        score={caseResult.score}
+        runName={runDetail?.name || runId!.slice(0, 8)}
         onBack={() => navigate(`/eval/bench/${benchmarkId}/runs/${runId}`)}
       />
       <Flexbox horizontal flex={1} style={{ overflow: 'hidden' }}>

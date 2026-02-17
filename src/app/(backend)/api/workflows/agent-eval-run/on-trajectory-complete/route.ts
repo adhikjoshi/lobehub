@@ -8,7 +8,7 @@ import {
   type OnTrajectoryCompletePayload,
 } from '@/server/workflows/agentEvalRun';
 
-const log = debug('lobe-cloud:workflows:on-trajectory-complete');
+const log = debug('lobe-server:workflows:on-trajectory-complete');
 
 /**
  * On-trajectory-complete webhook handler
@@ -22,14 +22,25 @@ const log = debug('lobe-cloud:workflows:on-trajectory-complete');
 export async function POST(req: Request) {
   try {
     const body = (await req.json()) as OnTrajectoryCompletePayload;
-    const { runId, testCaseId, userId, operationId, reason, status, cost, duration, steps } = body;
+    const {
+      runId,
+      testCaseId,
+      userId,
+      operationId,
+      reason,
+      status,
+      cost,
+      duration,
+      steps,
+      totalTokens,
+    } = body;
 
     if (!runId || !testCaseId || !userId) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
     log(
-      'Received: runId=%s testCaseId=%s operationId=%s reason=%s status=%s cost=%s duration=%s steps=%s',
+      'Received: runId=%s testCaseId=%s operationId=%s reason=%s status=%s cost=%s duration=%s steps=%s totalTokens=%s',
       runId,
       testCaseId,
       operationId,
@@ -38,6 +49,7 @@ export async function POST(req: Request) {
       cost,
       duration,
       steps,
+      totalTokens,
     );
 
     const db = await getServerDB();
@@ -54,6 +66,7 @@ export async function POST(req: Request) {
           duration,
           rubricScores: runTopic.evalResult?.rubricScores ?? [],
           steps,
+          totalTokens,
         },
       });
       log('Updated RunTopic runtime data: runId=%s testCaseId=%s', runId, testCaseId);

@@ -926,12 +926,13 @@ export class AgentRuntimeService {
           reason,
           status: state.status,
           steps: state.stepCount,
+          totalTokens: state.usage?.llm?.tokens?.total,
         }),
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',
       });
     } catch (error) {
-      log('[%s] Completion webhook failed: %O', operationId, error);
+      console.error('[%s] Completion webhook failed:', operationId, error);
     }
   }
 

@@ -1,16 +1,17 @@
 'use client';
 
+import { formatCost, formatShortenNumber } from '@lobechat/utils';
 import { Flexbox, Icon } from '@lobehub/ui';
-import { Card } from 'antd';
-import { CheckCircle2, Clock, DollarSign } from 'lucide-react';
+import { CheckCircle2, Clock, DollarSign, Hash } from 'lucide-react';
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface StatsCardsProps {
   metrics?: {
     averageScore?: number;
-    cost?: number;
     duration?: number;
+    totalCost?: number;
+    totalTokens?: number;
     failedCases?: number;
     passRate?: number;
     passedCases?: number;
@@ -40,9 +41,11 @@ const StatsCards = memo<StatsCardsProps>(({ metrics }) => {
       bgColor: 'var(--ant-color-success-bg)',
       color: 'var(--ant-color-success)',
       icon: CheckCircle2,
-      label: 'pass@1',
-      subtitle: completedCount > 0 ? `${passedCount} / ${completedCount}` : undefined,
-      value: metrics?.passRate !== undefined ? `${Math.round(metrics.passRate * 100)}%` : '-',
+      label: t('run.metrics.passRate'),
+      subtitle:
+        metrics?.passRate !== undefined ? `${Math.round(metrics.passRate * 100)}%` : undefined,
+      value: completedCount > 0 ? passedCount : '-',
+      valueSuffix: completedCount > 0 ? ` / ${completedCount}` : undefined,
     },
     {
       bgColor: 'var(--ant-color-warning-bg)',
@@ -61,10 +64,21 @@ const StatsCards = memo<StatsCardsProps>(({ metrics }) => {
       icon: DollarSign,
       label: t('run.metrics.cost'),
       subtitle:
-        metrics?.cost !== undefined && completedCount > 0
-          ? `~$${(metrics.cost / completedCount).toFixed(4)}/case`
+        metrics?.totalCost !== undefined && completedCount > 0
+          ? `~$${formatCost(metrics.totalCost / completedCount)}/case`
           : undefined,
-      value: metrics?.cost !== undefined ? `$${metrics.cost.toFixed(2)}` : '-',
+      value: metrics?.totalCost !== undefined ? `$${formatCost(metrics.totalCost)}` : '-',
+    },
+    {
+      bgColor: 'var(--ant-color-info-bg)',
+      color: 'var(--ant-color-info)',
+      icon: Hash,
+      label: t('run.metrics.tokens'),
+      subtitle:
+        metrics?.totalTokens !== undefined && completedCount > 0
+          ? `~${formatShortenNumber(Math.round(metrics.totalTokens / completedCount))}/case`
+          : undefined,
+      value: metrics?.totalTokens !== undefined ? formatShortenNumber(metrics.totalTokens) : '-',
     },
   ];
 
@@ -77,35 +91,50 @@ const StatsCards = memo<StatsCardsProps>(({ metrics }) => {
       }}
     >
       {cards.map((card) => (
-        <Card key={card.label} styles={{ body: { padding: 16 } }}>
-          <Flexbox horizontal align="center" gap={12}>
-            <div
-              style={{
-                alignItems: 'center',
-                background: card.bgColor,
-                borderRadius: 8,
-                display: 'flex',
-                flexShrink: 0,
-                height: 36,
-                justifyContent: 'center',
-                width: 36,
-              }}
-            >
-              <Icon icon={card.icon} size={16} style={{ color: card.color }} />
-            </div>
-            <Flexbox gap={2}>
-              <span style={{ color: 'var(--ant-color-text-tertiary)', fontSize: 12 }}>
-                {card.label}
-              </span>
-              <span style={{ fontSize: 20, fontWeight: 'bold' }}>{card.value}</span>
-              {card.subtitle && (
-                <span style={{ color: 'var(--ant-color-text-quaternary)', fontSize: 10 }}>
-                  {card.subtitle}
+        <Flexbox
+          horizontal
+          align="center"
+          gap={12}
+          key={card.label}
+          style={{
+            background: 'var(--ant-color-fill-quaternary)',
+            borderRadius: 8,
+            padding: 16,
+          }}
+        >
+          <div
+            style={{
+              alignItems: 'center',
+              background: card.bgColor,
+              borderRadius: 8,
+              display: 'flex',
+              flexShrink: 0,
+              height: 36,
+              justifyContent: 'center',
+              width: 36,
+            }}
+          >
+            <Icon icon={card.icon} size={16} style={{ color: card.color }} />
+          </div>
+          <Flexbox gap={2}>
+            <span style={{ color: 'var(--ant-color-text-tertiary)', fontSize: 12 }}>
+              {card.label}
+            </span>
+            <span style={{ fontSize: 20, fontWeight: 'bold' }}>
+              {card.value}
+              {card.valueSuffix && (
+                <span style={{ color: 'var(--ant-color-text-tertiary)', fontSize: 14 }}>
+                  {card.valueSuffix}
                 </span>
               )}
-            </Flexbox>
+            </span>
+            {card.subtitle && (
+              <span style={{ color: 'var(--ant-color-text-quaternary)', fontSize: 10 }}>
+                {card.subtitle}
+              </span>
+            )}
           </Flexbox>
-        </Card>
+        </Flexbox>
       ))}
     </div>
   );

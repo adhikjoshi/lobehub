@@ -220,7 +220,7 @@ const DatasetRunCreateModal = memo<DatasetRunCreateModalProps>(
             <Text>{datasetName}</Text>
           </Form.Item>
 
-          <Accordion>
+          <Accordion defaultExpandedKeys={[]}>
             <AccordionItem
               itemKey="advanced"
               paddingBlock={6}

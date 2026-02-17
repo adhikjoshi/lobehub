@@ -164,8 +164,11 @@ export class AgentRuntime {
       let currentState = newState;
       const allEvents: AgentEvent[] = [];
       let finalNextContext: AgentRuntimeContext | undefined = undefined;
+      let hasFinishInstruction = false;
 
       for (const instruction of normalizedInstructions) {
+        if (instruction.type === 'finish') hasFinishInstruction = true;
+
         let result;
 
         // Special handling for batch tool execution
@@ -207,6 +210,11 @@ export class AgentRuntime {
       // Ensure stepCount and lastModified are preserved
       currentState.stepCount = newState.stepCount;
       currentState.lastModified = newState.lastModified;
+
+      // A 'finish' instruction is not a real execution step, undo the +1 from the top of step()
+      if (hasFinishInstruction) {
+        currentState.stepCount = Math.max(currentState.stepCount - 1, 0);
+      }
 
       return {
         events: allEvents,

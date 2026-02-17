@@ -87,6 +87,7 @@ export interface EvalRunMetrics {
   rubricScores?: Record<string, number>;
   totalCases: number;
   totalCost?: number;
+  totalTokens?: number;
 }
 
 /**
@@ -132,6 +133,7 @@ export interface EvalRunTopicResult {
   extractedAnswer?: string;
   rubricScores: EvalRubricScore[];
   steps?: number;
+  totalTokens?: number;
 }
 
 /**
