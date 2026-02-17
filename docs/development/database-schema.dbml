@@ -186,7 +186,7 @@ table agent_eval_test_cases {
   eval_mode text
   eval_config jsonb
   metadata jsonb
-  sort_order integer [default: 0]
+  sort_order integer
   accessed_at "timestamp with time zone" [not null, default: `now()`]
   created_at "timestamp with time zone" [not null, default: `now()`]
   updated_at "timestamp with time zone" [not null, default: `now()`]

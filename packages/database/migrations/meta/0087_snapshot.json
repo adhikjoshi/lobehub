@@ -6,7 +6,7 @@
   },
   "dialect": "postgresql",
   "enums": {},
-  "id": "168aa825-909f-4811-8f56-f9ac1b12603a",
+  "id": "7e78da7e-1bca-42e8-80c5-9dc83db6046d",
   "policies": {},
   "prevId": "3943fa84-7a45-4c97-acc4-0d917323e01a",
   "roles": {},
@@ -999,6 +999,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "eval_mode": {
+          "name": "eval_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "eval_config": {
+          "name": "eval_config",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "metadata": {
           "name": "metadata",
           "type": "jsonb",
@@ -1420,6 +1432,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "eval_mode": {
+          "name": "eval_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "eval_config": {
+          "name": "eval_config",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "metadata": {
           "name": "metadata",
           "type": "jsonb",
@@ -1430,8 +1454,7 @@
           "name": "sort_order",
           "type": "integer",
           "primaryKey": false,
-          "notNull": false,
-          "default": 0
+          "notNull": false
         },
         "accessed_at": {
           "name": "accessed_at",
