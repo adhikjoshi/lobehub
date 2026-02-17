@@ -1,4 +1,4 @@
-import { Flexbox } from '@lobehub/ui';
+import { CopyButton, Flexbox } from '@lobehub/ui';
 import { Button } from 'antd';
 import { createStaticStyles, cssVar } from 'antd-style';
 import { X } from 'lucide-react';
@@ -75,12 +75,20 @@ const TestCasePreviewPanel = memo<TestCasePreviewPanelProps>(({ testCase, onClos
       <div className={styles.content}>
         <Flexbox gap={16}>
           <Flexbox gap={4}>
-            <p className={styles.fieldLabel}>{t('testCase.preview.input')}</p>
+            <Flexbox horizontal align="center" justify="space-between">
+              <p className={styles.fieldLabel}>{t('testCase.preview.input')}</p>
+              {testCase.content?.input && (
+                <CopyButton content={testCase.content.input} size="small" />
+              )}
+            </Flexbox>
             <div className={styles.fieldValue}>{testCase.content?.input}</div>
           </Flexbox>
           {testCase.content?.expected && (
             <Flexbox gap={4}>
-              <p className={styles.fieldLabel}>{t('testCase.preview.expected')}</p>
+              <Flexbox horizontal align="center" justify="space-between">
+                <p className={styles.fieldLabel}>{t('testCase.preview.expected')}</p>
+                <CopyButton content={testCase.content.expected} size="small" />
+              </Flexbox>
               <div className={styles.fieldValue}>{testCase.content.expected}</div>
             </Flexbox>
           )}

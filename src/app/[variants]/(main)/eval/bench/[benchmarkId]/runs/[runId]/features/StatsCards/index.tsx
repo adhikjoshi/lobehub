@@ -2,7 +2,7 @@
 
 import { formatCost, formatShortenNumber } from '@lobechat/utils';
 import { Flexbox, Icon } from '@lobehub/ui';
-import { createStaticStyles } from 'antd-style';
+import { createStaticStyles, cssVar } from 'antd-style';
 import { CheckCircle2, Clock, DollarSign, Hash } from 'lucide-react';
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -29,19 +29,19 @@ const styles = createStaticStyles(({ css, cssVar }) => ({
     border-radius: 8px;
   `,
   label: css`
-    font-size: 12px;
+    font-size: 13px;
     color: ${cssVar.colorTextTertiary};
   `,
   subtitle: css`
-    font-size: 10px;
+    font-size: 12px;
     color: ${cssVar.colorTextQuaternary};
   `,
   value: css`
-    font-size: 20px;
+    font-size: 24px;
     font-weight: bold;
   `,
   valueSuffix: css`
-    font-size: 14px;
+    font-size: 16px;
     color: ${cssVar.colorTextTertiary};
   `,
 }));
@@ -50,13 +50,14 @@ interface StatsCardsProps {
   metrics?: {
     averageScore?: number;
     duration?: number;
-    totalCost?: number;
-    totalDuration?: number;
-    totalTokens?: number;
+    errorCases?: number;
     failedCases?: number;
     passRate?: number;
     passedCases?: number;
     totalCases?: number;
+    totalCost?: number;
+    totalDuration?: number;
+    totalTokens?: number;
   };
 }
 
@@ -79,18 +80,17 @@ const StatsCards = memo<StatsCardsProps>(({ metrics }) => {
 
   const cards = [
     {
-      bgColor: 'var(--ant-color-success-bg)',
-      color: 'var(--ant-color-success)',
+      bgColor: cssVar.colorSuccessBg,
+      color: cssVar.colorSuccess,
       icon: CheckCircle2,
       label: t('run.metrics.passRate'),
       subtitle:
-        metrics?.passRate !== undefined ? `${Math.round(metrics.passRate * 100)}%` : undefined,
-      value: totalCases > 0 ? passedCount : '-',
-      valueSuffix: totalCases > 0 ? ` / ${totalCases}` : undefined,
+        totalCases > 0 ? `${t('table.filter.passed')} ${passedCount} / ${totalCases}` : undefined,
+      value: metrics?.passRate !== undefined ? `${Math.round(metrics.passRate * 100)}%` : '-',
     },
     {
-      bgColor: 'var(--ant-color-warning-bg)',
-      color: 'var(--ant-color-warning)',
+      bgColor: cssVar.colorWarningBg,
+      color: cssVar.colorWarning,
       icon: Clock,
       label: t('run.metrics.duration'),
       subtitle:
@@ -100,8 +100,8 @@ const StatsCards = memo<StatsCardsProps>(({ metrics }) => {
       value: metrics?.duration !== undefined ? formatDuration(metrics.duration) : '-',
     },
     {
-      bgColor: 'var(--ant-color-primary-bg)',
-      color: 'var(--ant-color-primary)',
+      bgColor: cssVar.colorPrimaryBg,
+      color: cssVar.colorPrimary,
       icon: DollarSign,
       label: t('run.metrics.cost'),
       subtitle:
@@ -111,8 +111,8 @@ const StatsCards = memo<StatsCardsProps>(({ metrics }) => {
       value: metrics?.totalCost !== undefined ? `$${formatCost(metrics.totalCost)}` : '-',
     },
     {
-      bgColor: 'var(--ant-color-info-bg)',
-      color: 'var(--ant-color-info)',
+      bgColor: cssVar.colorInfoBg,
+      color: cssVar.colorInfo,
       icon: Hash,
       label: t('run.metrics.tokens'),
       subtitle:

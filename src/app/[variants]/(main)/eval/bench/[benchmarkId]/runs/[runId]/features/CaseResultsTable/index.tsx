@@ -1,8 +1,8 @@
 'use client';
 
 import { formatCost, formatShortenNumber } from '@lobechat/utils';
-import { Flexbox, Tag } from '@lobehub/ui';
-import { Input, Select, Table } from 'antd';
+import { Flexbox } from '@lobehub/ui';
+import { Badge, Input, Select, Table, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { createStaticStyles } from 'antd-style';
 import { memo, useMemo, useState } from 'react';
@@ -37,6 +37,38 @@ interface CaseResultsTableProps {
   runId: string;
 }
 
+const badgeTextStyle = createStaticStyles(({ css, cssVar }) => ({
+  text: css`
+    color: ${cssVar.colorTextSecondary};
+  `,
+}));
+
+const BadgeText = memo<{ children: string }>(({ children }) => (
+  <span className={badgeTextStyle.text}>{children}</span>
+));
+
+const StatusBadge = memo<{ record: any }>(({ record }) => {
+  const { t } = useTranslation('eval');
+  const status: string | null | undefined = record.status;
+
+  if (!status)
+    return <Badge status="processing" text={<BadgeText>{t('run.status.running')}</BadgeText>} />;
+
+  if (status === 'passed')
+    return <Badge color="green" text={<BadgeText>{t('table.filter.passed')}</BadgeText>} />;
+
+  if (status === 'failed')
+    return <Badge color="red" text={<BadgeText>{t('table.filter.failed')}</BadgeText>} />;
+
+  if (status === 'error') {
+    const errorMsg = record.evalResult?.error;
+    const badge = <Badge color="orange" text={<BadgeText>{t('table.filter.error')}</BadgeText>} />;
+    return errorMsg ? <Tooltip title={errorMsg}>{badge}</Tooltip> : badge;
+  }
+
+  return <Badge status="default" text={<BadgeText>{status}</BadgeText>} />;
+});
+
 const CaseResultsTable = memo<CaseResultsTableProps>(({ results, benchmarkId, runId }) => {
   const { t } = useTranslation('eval');
   const [searchText, setSearchText] = useState('');
@@ -50,9 +82,11 @@ const CaseResultsTable = memo<CaseResultsTableProps>(({ results, benchmarkId, ru
       );
     }
     if (statusFilter !== 'all') {
-      filtered = filtered.filter((r: any) => {
-        return statusFilter === 'passed' ? r.passed : !r.passed;
-      });
+      if (statusFilter === 'running') {
+        filtered = filtered.filter((r: any) => !r.status);
+      } else {
+        filtered = filtered.filter((r: any) => r.status === statusFilter);
+      }
     }
     return filtered;
   }, [results, searchText, statusFilter]);
@@ -80,17 +114,9 @@ const CaseResultsTable = memo<CaseResultsTableProps>(({ results, benchmarkId, ru
       title: t('table.columns.input'),
     },
     {
-      key: 'pass',
-      render: (_: any, record: any) => {
-        return record.passed === undefined || record.passed === null ? (
-          '-'
-        ) : (
-          <Tag color={record.passed ? 'success' : 'error'}>
-            {record.passed ? t('table.filter.passed') : t('table.filter.failed')}
-          </Tag>
-        );
-      },
-      title: 'pass@1',
+      key: 'status',
+      render: (_: any, record: any) => <StatusBadge record={record} />,
+      title: t('table.columns.status'),
       width: 100,
     },
     {
@@ -151,6 +177,8 @@ const CaseResultsTable = memo<CaseResultsTableProps>(({ results, benchmarkId, ru
             { label: t('table.filter.all'), value: 'all' },
             { label: t('table.filter.passed'), value: 'passed' },
             { label: t('table.filter.failed'), value: 'failed' },
+            { label: t('table.filter.error'), value: 'error' },
+            { label: t('table.filter.running'), value: 'running' },
           ]}
           onChange={setStatusFilter}
         />

@@ -782,7 +782,7 @@ export const agentEvalRouter = router({
     .input(
       z.object({
         id: z.string(),
-        status: z.enum(['passed', 'failed', 'all']).default('all').optional(),
+        status: z.enum(['passed', 'failed', 'error', 'running', 'all']).default('all').optional(),
         limit: z.number().min(1).max(100).default(50).optional(),
         offset: z.number().min(0).default(0).optional(),
       }),
@@ -797,12 +797,14 @@ export const agentEvalRouter = router({
       const allRunTopics = await ctx.runTopicModel.findByRunId(input.id);
 
       // Filter by status
-      const filtered =
-        input.status === 'all' || !input.status
-          ? allRunTopics
-          : allRunTopics.filter((rt) =>
-              input.status === 'passed' ? rt.passed === true : rt.passed === false,
-            );
+      let filtered = allRunTopics;
+      if (input.status && input.status !== 'all') {
+        if (input.status === 'running') {
+          filtered = allRunTopics.filter((rt) => !rt.status);
+        } else {
+          filtered = allRunTopics.filter((rt) => rt.status === input.status);
+        }
+      }
 
       // Pagination
       const offset = input.offset ?? 0;
@@ -816,6 +818,7 @@ export const agentEvalRouter = router({
           evalResult: rt.evalResult,
           passed: rt.passed,
           score: rt.score,
+          status: rt.status,
           testCase: rt.testCase,
           testCaseId: rt.testCaseId,
           topic: rt.topic,

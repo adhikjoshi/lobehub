@@ -110,7 +110,9 @@ export class AgentEvalRunService {
         evalResult: rt.evalResult,
         passed: rt.passed,
         score: rt.score,
+        status: rt.status,
         testCase: rt.testCase,
+        testCaseId: rt.testCaseId,
         topic: rt.topic,
       })),
     };

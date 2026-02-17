@@ -6,23 +6,31 @@ import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface StatusDonutProps {
+  errorCases: number;
   failedCases: number;
   passedCases: number;
 }
 
-const StatusDonut = memo<StatusDonutProps>(({ passedCases, failedCases }) => {
+const StatusDonut = memo<StatusDonutProps>(({ passedCases, failedCases, errorCases }) => {
   const { t } = useTranslation('eval');
   const theme = useTheme();
 
   const data = [
-    { color: theme.colorSuccess, name: t('run.chart.pass'), value: passedCases },
-    { color: theme.colorError, name: t('run.chart.fail'), value: failedCases },
+    { name: t('run.chart.pass'), value: passedCases },
+    { name: t('run.chart.fail'), value: failedCases },
+    ...(errorCases > 0 ? [{ name: t('run.chart.error'), value: errorCases }] : []),
+  ];
+
+  const colors = [
+    theme.colorSuccess,
+    theme.colorError,
+    ...(errorCases > 0 ? [theme.colorWarning] : []),
   ];
 
   return (
     <DonutChart
       category="value"
-      colors={[theme.colorSuccess, theme.colorError]}
+      colors={colors}
       data={data}
       index="name"
       style={{ height: 200 }}

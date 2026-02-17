@@ -5,15 +5,15 @@ import { getTestDB } from '../../../core/getTestDB';
 import {
   agentEvalBenchmarks,
   agentEvalDatasets,
-  agentEvalRunTopics,
   agentEvalRuns,
+  agentEvalRunTopics,
   agentEvalTestCases,
   topics,
   users,
 } from '../../../schemas';
 import { AgentEvalRunTopicModel } from '../runTopic';
 
-let serverDB = await getTestDB();
+const serverDB = await getTestDB();
 
 const userId = 'run-topic-test-user';
 const runTopicModel = new AgentEvalRunTopicModel(serverDB, userId);
@@ -182,11 +182,22 @@ describe('AgentEvalRunTopicModel', () => {
 
       expect(results).toHaveLength(2);
       expect(results[0].runId).toBe(runId);
+      expect(results[0].status).toBeNull();
       expect(results[0].topic).toBeDefined();
       expect((results[0].topic as any).id).toBe(topicId1);
       expect((results[0].topic as any).title).toBe('Topic 1');
       expect(results[0].testCase).toBeDefined();
       expect((results[0].testCase as any).id).toBe(testCaseId1);
+    });
+
+    it('should return status field after update', async () => {
+      await runTopicModel.updateByRunAndTopic(runId, topicId1, { status: 'passed' });
+      await runTopicModel.updateByRunAndTopic(runId, topicId2, { status: 'error' });
+
+      const results = await runTopicModel.findByRunId(runId);
+
+      expect(results[0].status).toBe('passed');
+      expect(results[1].status).toBe('error');
     });
 
     it('should order by createdAt ascending', async () => {
@@ -339,6 +350,15 @@ describe('AgentEvalRunTopicModel', () => {
       expect(result?.runId).toBe(runId);
       expect(result?.testCaseId).toBe(testCaseId1);
       expect(result?.topicId).toBe(topicId1);
+      expect(result?.status).toBeNull();
+    });
+
+    it('should return status field after update', async () => {
+      await runTopicModel.updateByRunAndTopic(runId, topicId1, { status: 'failed' });
+
+      const result = await runTopicModel.findByRunAndTestCase(runId, testCaseId1);
+
+      expect(result?.status).toBe('failed');
     });
 
     it('should return undefined when combination not found', async () => {
@@ -395,6 +415,36 @@ describe('AgentEvalRunTopicModel', () => {
       expect(updated?.score).toBe(0);
       expect(updated?.passed).toBe(false);
       expect(updated?.evalResult).toBeNull();
+    });
+
+    it('should update status field', async () => {
+      const result = await runTopicModel.updateByRunAndTopic(runId, topicId1, {
+        status: 'passed',
+        score: 1,
+        passed: true,
+      });
+
+      expect(result.status).toBe('passed');
+      expect(result.score).toBe(1);
+      expect(result.passed).toBe(true);
+    });
+
+    it('should update status to error with evalResult', async () => {
+      const result = await runTopicModel.updateByRunAndTopic(runId, topicId1, {
+        status: 'error',
+        score: 0,
+        passed: false,
+        evalResult: {
+          error: 'Execution error: insufficient_user_quota',
+          rubricScores: [],
+        },
+      });
+
+      expect(result.status).toBe('error');
+      expect(result.passed).toBe(false);
+      expect(result.evalResult).toMatchObject({
+        error: 'Execution error: insufficient_user_quota',
+      });
     });
   });
 
