@@ -31,6 +31,7 @@ export async function POST(req: Request) {
       status,
       cost,
       duration,
+      errorMessage,
       steps,
       totalTokens,
     } = body;
@@ -58,7 +59,7 @@ export async function POST(req: Request) {
     const { allDone, completedCount } = await service.recordTrajectoryCompletion({
       runId,
       status,
-      telemetry: { completionReason: reason, cost, duration, steps, totalTokens },
+      telemetry: { completionReason: reason, cost, duration, errorMessage, steps, totalTokens },
       testCaseId,
     });
 

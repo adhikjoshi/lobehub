@@ -33,8 +33,12 @@ const styles = createStaticStyles(({ css, cssVar }) => ({
     color: ${cssVar.colorTextTertiary};
   `,
   subtitle: css`
+    font-size: 14px;
+    color: ${cssVar.colorTextSecondary};
+  `,
+  subtitleUnit: css`
     font-size: 12px;
-    color: ${cssVar.colorTextQuaternary};
+    color: ${cssVar.colorTextTertiary};
   `,
   value: css`
     font-size: 24px;
@@ -85,7 +89,12 @@ const StatsCards = memo<StatsCardsProps>(({ metrics }) => {
       icon: CheckCircle2,
       label: t('run.metrics.passRate'),
       subtitle:
-        totalCases > 0 ? `${t('table.filter.passed')} ${passedCount} / ${totalCases}` : undefined,
+        totalCases > 0 ? (
+          <>
+            {passedCount}/{totalCases}{' '}
+            <span className={styles.subtitleUnit}>{t('table.filter.passed')}</span>
+          </>
+        ) : undefined,
       value: metrics?.passRate !== undefined ? `${Math.round(metrics.passRate * 100)}%` : '-',
       valueSuffix: undefined,
     },
@@ -95,9 +104,12 @@ const StatsCards = memo<StatsCardsProps>(({ metrics }) => {
       icon: Clock,
       label: t('run.metrics.duration'),
       subtitle:
-        metrics?.totalDuration !== undefined
-          ? `${t('run.metrics.totalDuration')} ${formatDuration(metrics.totalDuration)}`
-          : undefined,
+        metrics?.totalDuration !== undefined && totalCases > 0 ? (
+          <>
+            ~{formatDuration(metrics.totalDuration / totalCases)}{' '}
+            <span className={styles.subtitleUnit}>{t('run.metrics.perCase')}</span>
+          </>
+        ) : undefined,
       value: metrics?.duration !== undefined ? formatDuration(metrics.duration) : '-',
     },
     {
@@ -106,9 +118,12 @@ const StatsCards = memo<StatsCardsProps>(({ metrics }) => {
       icon: DollarSign,
       label: t('run.metrics.cost'),
       subtitle:
-        metrics?.totalCost !== undefined && totalCases > 0
-          ? `~$${formatCost(metrics.totalCost / totalCases)}/case`
-          : undefined,
+        metrics?.totalCost !== undefined && totalCases > 0 ? (
+          <>
+            ~${formatCost(metrics.totalCost / totalCases)}{' '}
+            <span className={styles.subtitleUnit}>{t('run.metrics.perCase')}</span>
+          </>
+        ) : undefined,
       value: metrics?.totalCost !== undefined ? `$${formatCost(metrics.totalCost)}` : '-',
     },
     {
@@ -117,9 +132,12 @@ const StatsCards = memo<StatsCardsProps>(({ metrics }) => {
       icon: Hash,
       label: t('run.metrics.tokens'),
       subtitle:
-        metrics?.totalTokens !== undefined && totalCases > 0
-          ? `~${formatShortenNumber(Math.round(metrics.totalTokens / totalCases))}/case`
-          : undefined,
+        metrics?.totalTokens !== undefined && totalCases > 0 ? (
+          <>
+            ~{formatShortenNumber(Math.round(metrics.totalTokens / totalCases))}{' '}
+            <span className={styles.subtitleUnit}>{t('run.metrics.perCase')}</span>
+          </>
+        ) : undefined,
       value: metrics?.totalTokens !== undefined ? formatShortenNumber(metrics.totalTokens) : '-',
     },
   ];

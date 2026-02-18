@@ -198,9 +198,9 @@ const DatasetImportModal = memo<DatasetImportModalProps>(
     return (
       <Modal
         allowFullscreen
-        centered
         destroyOnHidden
         cancelText={step === 1 ? t('dataset.import.prev') : undefined}
+        centered={step === 1}
         footer={step === 0 ? null : undefined}
         maskClosable={false}
         okText={step === 1 ? t('dataset.import.confirm') : undefined}

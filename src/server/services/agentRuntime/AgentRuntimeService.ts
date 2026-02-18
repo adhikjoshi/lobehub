@@ -922,6 +922,7 @@ export class AgentRuntimeService {
           ...webhook.body,
           cost: state.cost?.total,
           duration,
+          errorMessage: state.error?.message,
           operationId,
           reason,
           status: state.status,

@@ -117,6 +117,7 @@ export class AgentEvalRunService {
       dataset,
       targetAgent,
       topics: runTopics.map((rt) => ({
+        createdAt: rt.createdAt,
         evalResult: rt.evalResult,
         passed: rt.passed,
         score: rt.score,
@@ -147,6 +148,7 @@ export class AgentEvalRunService {
       completionReason?: string;
       cost?: number;
       duration?: number;
+      errorMessage?: string;
       steps?: number;
       totalTokens?: number;
     };
@@ -177,7 +179,9 @@ export class AgentEvalRunService {
         await this.runTopicModel.updateByRunAndTopic(runTopic.runId, runTopic.topicId, {
           evalResult: {
             ...evalResultWithTelemetry,
-            error: `Execution error: ${telemetry.completionReason || 'unknown'}`,
+            error:
+              telemetry.errorMessage ||
+              `Execution error: ${telemetry.completionReason || 'unknown'}`,
           },
           passed: false,
           score: 0,
@@ -203,18 +207,19 @@ export class AgentEvalRunService {
     // Aggregate real-time metrics from all RunTopics
     const allTopics = await this.runTopicModel.findByRunId(runId);
     const completedCount = allTopics.filter(
-      (t) => t.evalResult && 'completionReason' in t.evalResult,
+      (t) => (t.evalResult && 'completionReason' in t.evalResult) || t.status === 'timeout',
     ).length;
     const passedCases = allTopics.filter((t) => t.status === 'passed').length;
     const failedCases = allTopics.filter((t) => t.status === 'failed').length;
     const errorCases = allTopics.filter((t) => t.status === 'error').length;
+    const timeoutCases = allTopics.filter((t) => t.status === 'timeout').length;
 
     let totalDuration = 0;
     let totalCost = 0;
     let totalTokens = 0;
     for (const t of allTopics) {
-      if (t.evalResult && 'completionReason' in t.evalResult) {
-        const r = t.evalResult as Record<string, unknown>;
+      const r = t.evalResult as Record<string, unknown> | null;
+      if (r && ('completionReason' in r || t.status === 'timeout')) {
         if (typeof r.duration === 'number') totalDuration += r.duration;
         if (typeof r.cost === 'number') totalCost += r.cost;
         if (typeof r.totalTokens === 'number') totalTokens += r.totalTokens;
@@ -229,6 +234,7 @@ export class AgentEvalRunService {
         errorCases,
         failedCases,
         passedCases,
+        timeoutCases,
         totalCost: totalCost || undefined,
         totalDuration: totalDuration || undefined,
         totalTokens: totalTokens || undefined,
@@ -254,6 +260,7 @@ export class AgentEvalRunService {
     let passedCases = 0;
     let failedCases = 0;
     let errorCases = 0;
+    let timeoutCases = 0;
     let totalScore = 0;
     let totalDuration = 0;
     let totalCost = 0;
@@ -263,7 +270,7 @@ export class AgentEvalRunService {
     for (const runTopic of runTopics) {
       const existingResult = runTopic.evalResult;
 
-      // Accumulate runtime metrics from on-trajectory-complete
+      // Accumulate runtime metrics from on-trajectory-complete (including timeout)
       if (existingResult?.duration) totalDuration += existingResult.duration;
       if (existingResult?.cost) totalCost += existingResult.cost;
       if (existingResult?.totalTokens) totalTokens += existingResult.totalTokens;
@@ -275,15 +282,21 @@ export class AgentEvalRunService {
         failedCases++;
       } else if (runTopic.status === 'error') {
         errorCases++;
+      } else if (runTopic.status === 'timeout') {
+        timeoutCases++;
       }
 
-      // Only accumulate scores for evaluated (non-error) cases
-      if (runTopic.status !== 'error' && runTopic.score != null) {
+      // Only accumulate scores for evaluated (non-error, non-timeout) cases
+      if (runTopic.status !== 'error' && runTopic.status !== 'timeout' && runTopic.score != null) {
         totalScore += runTopic.score;
       }
 
-      // Accumulate per-rubric scores from existing evalResult (exclude error cases)
-      if (runTopic.status !== 'error' && existingResult?.rubricScores) {
+      // Accumulate per-rubric scores from existing evalResult (exclude error/timeout cases)
+      if (
+        runTopic.status !== 'error' &&
+        runTopic.status !== 'timeout' &&
+        existingResult?.rubricScores
+      ) {
         for (const rs of existingResult.rubricScores) {
           if (!rubricScoreAcc[rs.rubricId]) {
             rubricScoreAcc[rs.rubricId] = { count: 0, sum: 0 };
@@ -311,9 +324,10 @@ export class AgentEvalRunService {
       duration: wallClockDuration || undefined,
       errorCases,
       failedCases,
-      passRate: evaluatedCases > 0 ? passedCases / evaluatedCases : 0,
+      passRate: totalCases > 0 ? passedCases / totalCases : 0,
       passedCases,
       rubricScores,
+      timeoutCases,
       totalCases,
       totalCost: totalCost || undefined,
       totalDuration: totalDuration || undefined,
@@ -408,13 +422,14 @@ export class AgentEvalRunService {
 
   /**
    * Check each pending RunTopic individually against the per-case timeout.
-   * If a topic's createdAt + timeout has elapsed, mark it as 'timeout'.
-   * If all topics reach terminal state after this, mark the run as 'completed'.
+   * If a topic's createdAt + timeout has elapsed, mark it as 'timeout' and write duration.
+   * If all topics reach terminal state after this, finalize the run (aggregate metrics + mark completed).
    * Returns true if any state was changed.
    */
   async checkAndHandleRunTimeout(run: {
     config?: EvalRunConfig | null;
     id: string;
+    metrics?: EvalRunMetrics | null;
     startedAt?: Date | null;
   }): Promise<boolean> {
     const perCaseTimeout = (run.config?.timeout as number) ?? 1_200_000; // 20 min default
@@ -426,9 +441,41 @@ export class AgentEvalRunService {
     }
 
     // Single SQL: mark pending topics where created_at + timeout < NOW() as 'timeout'
-    const updated = await this.runTopicModel.batchMarkTimeout(run.id, perCaseTimeout);
+    const timedOutRows = await this.runTopicModel.batchMarkTimeout(run.id, perCaseTimeout);
+    if (timedOutRows.length === 0) return false;
 
-    return updated > 0;
+    // Write evalResult with duration for each timed-out topic
+    for (const row of timedOutRows) {
+      const duration = row.createdAt ? now - new Date(row.createdAt).getTime() : undefined;
+      await this.runTopicModel.updateByRunAndTopic(row.runId, row.topicId, {
+        evalResult: {
+          ...(row.evalResult as EvalRunTopicResult),
+          completionReason: 'timeout',
+          duration,
+          rubricScores: (row.evalResult as EvalRunTopicResult)?.rubricScores ?? [],
+        },
+        passed: false,
+        score: 0,
+      });
+    }
+
+    // Check if all topics are now in terminal state → finalize the run
+    const allTopics = await this.runTopicModel.findByRunId(run.id);
+    const pendingCount = allTopics.filter((t) => !t.status || t.status === 'pending').length;
+
+    if (pendingCount === 0) {
+      const metrics = await this.evaluateAndFinalizeRun({
+        run: { id: run.id, metrics: run.metrics, startedAt: run.startedAt },
+        runTopics: allTopics,
+      });
+
+      const nonSuccessCases = (metrics.errorCases || 0) + (metrics.timeoutCases || 0);
+      const runStatus = nonSuccessCases >= metrics.totalCases ? 'failed' : 'completed';
+
+      await this.runModel.update(run.id, { metrics, status: runStatus });
+    }
+
+    return true;
   }
 
   private async snapshotAgentConfig(agentId: string): Promise<EvalRunAgentSnapshot | undefined> {

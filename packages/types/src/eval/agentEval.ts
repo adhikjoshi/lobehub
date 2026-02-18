@@ -89,6 +89,7 @@ export interface EvalRunMetrics {
   passedCases: number;
   passRate: number;
   rubricScores?: Record<string, number>;
+  timeoutCases?: number;
   totalCases: number;
   totalCost?: number;
   totalDuration?: number;

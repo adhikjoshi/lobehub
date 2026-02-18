@@ -246,6 +246,7 @@ export default {
   'run.metrics.errorCases': 'Error',
   'run.metrics.evaluated': '{{count}} evaluated',
   'run.metrics.passRate': 'Pass Rate',
+  'run.metrics.perCase': '/ case',
   'run.metrics.tokens': 'Tokens',
   'run.metrics.totalDuration': 'Cumulative',
 
@@ -261,8 +262,10 @@ export default {
   'run.status.idle': 'Idle',
   'run.status.pending': 'Pending',
   'run.status.running': 'Running',
+  'run.status.timeout': 'Timeout',
 
   'table.columns.category': 'Category',
+  'table.columns.cost': 'Cost',
   'table.columns.difficulty': 'Difficulty',
   'table.columns.duration': 'Duration',
   'table.columns.evalMode': 'Eval Mode',

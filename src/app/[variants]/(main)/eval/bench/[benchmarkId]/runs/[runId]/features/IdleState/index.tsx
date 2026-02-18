@@ -115,7 +115,6 @@ const IdleState = memo<IdleStateProps>(({ run }) => {
 
   const handleStart = () => {
     modal.confirm({
-      centered: true,
       content: t('run.actions.start.confirm'),
       okText: t('run.actions.start'),
       onOk: async () => {

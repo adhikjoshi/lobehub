@@ -836,6 +836,7 @@ export const agentEvalRouter = router({
         runId: input.id,
         total: filtered.length,
         results: paginated.map((rt) => ({
+          createdAt: rt.createdAt,
           evalResult: rt.evalResult,
           passed: rt.passed,
           score: rt.score,

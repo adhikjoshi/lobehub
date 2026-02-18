@@ -486,9 +486,9 @@ describe('AgentEvalRunTopicModel', () => {
         .where(eq(agentEvalRunTopics.topicId, topicId2));
 
       // Timeout = 20 min (1_200_000 ms)
-      const count = await runTopicModel.batchMarkTimeout(runId, 1_200_000);
+      const rows = await runTopicModel.batchMarkTimeout(runId, 1_200_000);
 
-      expect(count).toBe(2); // topic1 (30min) and topic2 (25min) > 20min
+      expect(rows).toHaveLength(2); // topic1 (30min) and topic2 (25min) > 20min
 
       const all = await serverDB.query.agentEvalRunTopics.findMany({
         where: eq(agentEvalRunTopics.runId, runId),
@@ -512,9 +512,9 @@ describe('AgentEvalRunTopicModel', () => {
         .set({ createdAt: sql`NOW() - interval '30 minutes'` })
         .where(eq(agentEvalRunTopics.runId, runId));
 
-      const count = await runTopicModel.batchMarkTimeout(runId, 1_200_000);
+      const rows = await runTopicModel.batchMarkTimeout(runId, 1_200_000);
 
-      expect(count).toBe(1); // only topic2 (pending), not topic1 (passed)
+      expect(rows).toHaveLength(1); // only topic2 (pending), not topic1 (passed)
 
       const all = await serverDB.query.agentEvalRunTopics.findMany({
         where: eq(agentEvalRunTopics.runId, runId),
@@ -534,9 +534,9 @@ describe('AgentEvalRunTopicModel', () => {
         .set({ createdAt: sql`NOW() - interval '30 minutes'` })
         .where(eq(agentEvalRunTopics.topicId, topicId1));
 
-      const count = await runTopicModel.batchMarkTimeout(runId, 1_200_000);
+      const rows = await runTopicModel.batchMarkTimeout(runId, 1_200_000);
 
-      expect(count).toBe(1);
+      expect(rows).toHaveLength(1);
 
       const [row] = await serverDB.query.agentEvalRunTopics.findMany({
         where: eq(agentEvalRunTopics.topicId, topicId1),
@@ -551,9 +551,9 @@ describe('AgentEvalRunTopicModel', () => {
         { userId, runId, topicId: topicId2, testCaseId: testCaseId2, status: 'pending' },
       ]);
 
-      const count = await runTopicModel.batchMarkTimeout(runId, 1_200_000);
+      const rows = await runTopicModel.batchMarkTimeout(runId, 1_200_000);
 
-      expect(count).toBe(0);
+      expect(rows).toHaveLength(0);
     });
 
     it('should not affect topics from other runs', async () => {
@@ -582,9 +582,9 @@ describe('AgentEvalRunTopicModel', () => {
         .update(agentEvalRunTopics)
         .set({ createdAt: sql`NOW() - interval '30 minutes'` });
 
-      const count = await runTopicModel.batchMarkTimeout(runId, 1_200_000);
+      const rows = await runTopicModel.batchMarkTimeout(runId, 1_200_000);
 
-      expect(count).toBe(1);
+      expect(rows).toHaveLength(1);
 
       // Other run's topic should still be pending
       const [otherRow] = await serverDB.query.agentEvalRunTopics.findMany({

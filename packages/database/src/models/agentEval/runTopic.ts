@@ -128,10 +128,11 @@ export class AgentEvalRunTopicModel {
   /**
    * Batch mark timed-out RunTopics:
    * Per-row check: created_at + timeoutMs < NOW()
+   * Returns the updated rows so callers can compute per-row duration.
    */
   batchMarkTimeout = async (runId: string, timeoutMs: number) => {
     const deadline = new Date(Date.now() - timeoutMs);
-    const result = await this.db
+    return this.db
       .update(agentEvalRunTopics)
       .set({ status: 'timeout' })
       .where(
@@ -143,7 +144,6 @@ export class AgentEvalRunTopicModel {
         ),
       )
       .returning();
-    return result.length;
   };
 
   /**

@@ -1,3 +1,4 @@
+import { eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { getTestDB } from '@/database/core/getTestDB';
@@ -432,7 +433,7 @@ describe('AgentEvalRunService', () => {
       const service = new AgentEvalRunService(serverDB, userId);
 
       const metrics = await service.evaluateAndFinalizeRun({
-        run: { id: 'run-1', updatedAt: new Date(Date.now() - 10_000).toISOString() },
+        run: { id: 'run-1', startedAt: new Date(Date.now() - 10_000) },
         runTopics: [
           {
             evalResult: {
@@ -476,7 +477,7 @@ describe('AgentEvalRunService', () => {
       expect(metrics.duration).toBeGreaterThanOrEqual(9000);
     });
 
-    it('should count errorCases separately and exclude from passRate/averageScore', async () => {
+    it('should count errorCases separately and exclude from averageScore', async () => {
       const service = new AgentEvalRunService(serverDB, userId);
 
       const metrics = await service.evaluateAndFinalizeRun({
@@ -521,8 +522,8 @@ describe('AgentEvalRunService', () => {
       expect(metrics.passedCases).toBe(1);
       expect(metrics.failedCases).toBe(1);
       expect(metrics.errorCases).toBe(2);
-      // passRate excludes errors: 1/2
-      expect(metrics.passRate).toBe(0.5);
+      // passRate uses totalCases as denominator: 1/4
+      expect(metrics.passRate).toBe(0.25);
       // averageScore excludes errors: (1 + 0.3) / 2
       expect(metrics.averageScore).toBeCloseTo(0.65);
     });
@@ -591,6 +592,356 @@ describe('AgentEvalRunService', () => {
       expect(metrics.passedCases).toBe(0);
       expect(metrics.failedCases).toBe(0);
       expect(metrics.errorCases).toBe(0);
+    });
+  });
+
+  describe('evaluateAndFinalizeRun - timeout cases', () => {
+    it('should count timeoutCases and exclude from averageScore', async () => {
+      const service = new AgentEvalRunService(serverDB, userId);
+
+      const metrics = await service.evaluateAndFinalizeRun({
+        run: { id: 'run-1' },
+        runTopics: [
+          {
+            evalResult: { duration: 1000, rubricScores: [{ rubricId: 'r1', score: 1 }] },
+            passed: true,
+            runId: 'run-1',
+            score: 1,
+            status: 'passed',
+            topicId: 't1',
+          },
+          {
+            evalResult: { completionReason: 'timeout', duration: 1_200_000, rubricScores: [] },
+            passed: false,
+            runId: 'run-1',
+            score: 0,
+            status: 'timeout',
+            topicId: 't2',
+          },
+          {
+            evalResult: { error: 'Execution error', rubricScores: [] },
+            passed: false,
+            runId: 'run-1',
+            score: 0,
+            status: 'error',
+            topicId: 't3',
+          },
+        ],
+      });
+
+      expect(metrics.totalCases).toBe(3);
+      expect(metrics.passedCases).toBe(1);
+      expect(metrics.failedCases).toBe(0);
+      expect(metrics.errorCases).toBe(1);
+      expect(metrics.timeoutCases).toBe(1);
+      // passRate uses totalCases as denominator: 1/3
+      expect(metrics.passRate).toBeCloseTo(1 / 3);
+      expect(metrics.averageScore).toBe(1);
+      // timeout duration should be accumulated
+      expect(metrics.totalDuration).toBe(1_201_000);
+    });
+
+    it('should handle all timeout cases', async () => {
+      const service = new AgentEvalRunService(serverDB, userId);
+
+      const metrics = await service.evaluateAndFinalizeRun({
+        run: { id: 'run-1' },
+        runTopics: [
+          {
+            evalResult: { completionReason: 'timeout', duration: 1_200_000, rubricScores: [] },
+            passed: false,
+            runId: 'r',
+            score: 0,
+            status: 'timeout',
+            topicId: 't1',
+          },
+          {
+            evalResult: { completionReason: 'timeout', duration: 1_200_000, rubricScores: [] },
+            passed: false,
+            runId: 'r',
+            score: 0,
+            status: 'timeout',
+            topicId: 't2',
+          },
+        ],
+      });
+
+      expect(metrics.passRate).toBe(0);
+      expect(metrics.averageScore).toBe(0);
+      expect(metrics.timeoutCases).toBe(2);
+      expect(metrics.errorCases).toBe(0);
+      expect(metrics.totalDuration).toBe(2_400_000);
+    });
+  });
+
+  describe('checkAndHandleRunTimeout', () => {
+    it('should write evalResult with duration and completionReason for timed-out topics', async () => {
+      const { run, cases } = await setupMultiCaseRun([
+        { assistantOutput: null },
+        { assistantOutput: null },
+      ]);
+
+      // Set run as 'running' with startedAt 30 min ago
+      const runModel = new AgentEvalRunModel(serverDB, userId);
+      await runModel.update(run.id, { status: 'running' });
+      await serverDB
+        .update(agentEvalRuns)
+        .set({ startedAt: sql`NOW() - interval '30 minutes'` })
+        .where(eq(agentEvalRuns.id, run.id));
+
+      // Backdate all RunTopics to 25 min ago
+      await serverDB
+        .update(agentEvalRunTopics)
+        .set({ createdAt: sql`NOW() - interval '25 minutes'` })
+        .where(eq(agentEvalRunTopics.runId, run.id));
+
+      const updatedRun = await runModel.findById(run.id);
+      const service = new AgentEvalRunService(serverDB, userId);
+      const changed = await service.checkAndHandleRunTimeout({
+        ...updatedRun!,
+        config: { timeout: 1_200_000 }, // 20 min
+      });
+
+      expect(changed).toBe(true);
+
+      // Verify evalResult written with duration
+      const runTopicModel = new AgentEvalRunTopicModel(serverDB, userId);
+      const allTopics = await runTopicModel.findByRunId(run.id);
+
+      for (const t of allTopics) {
+        expect(t.status).toBe('timeout');
+        expect(t.passed).toBe(false);
+        expect(t.score).toBe(0);
+        expect(t.evalResult).toMatchObject({
+          completionReason: 'timeout',
+        });
+        // Duration should be roughly 25 min (±5s tolerance)
+        expect((t.evalResult as any).duration).toBeGreaterThan(1_400_000);
+        expect((t.evalResult as any).duration).toBeLessThan(1_600_000);
+      }
+    });
+
+    it('should finalize run when all topics reach terminal state after timeout', async () => {
+      const { run, cases } = await setupMultiCaseRun(
+        [{ assistantOutput: '42', expected: '42' }, { assistantOutput: null }],
+        { datasetEvalMode: 'contains' },
+      );
+
+      const runModel = new AgentEvalRunModel(serverDB, userId);
+      await runModel.update(run.id, { status: 'running' });
+      await serverDB
+        .update(agentEvalRuns)
+        .set({ startedAt: sql`NOW() - interval '30 minutes'` })
+        .where(eq(agentEvalRuns.id, run.id));
+
+      // Complete case 1 normally via recordTrajectoryCompletion
+      const service = new AgentEvalRunService(serverDB, userId);
+      await service.recordTrajectoryCompletion({
+        runId: run.id,
+        telemetry: { completionReason: 'stop', cost: 0.01, duration: 2000, totalTokens: 100 },
+        testCaseId: cases[0].testCase.id,
+      });
+
+      // Backdate case 2's RunTopic to 25 min ago (so it will time out)
+      const runTopicModel = new AgentEvalRunTopicModel(serverDB, userId);
+      const case2RunTopic = await runTopicModel.findByRunAndTestCase(run.id, cases[1].testCase.id);
+      await serverDB
+        .update(agentEvalRunTopics)
+        .set({ createdAt: sql`NOW() - interval '25 minutes'` })
+        .where(eq(agentEvalRunTopics.topicId, case2RunTopic!.topicId));
+
+      // Now trigger timeout check
+      const freshRun = await runModel.findById(run.id);
+      const changed = await service.checkAndHandleRunTimeout({
+        ...freshRun!,
+        config: { timeout: 1_200_000 },
+      });
+
+      expect(changed).toBe(true);
+
+      // Run should be finalized (no pending topics left)
+      const finalRun = await runModel.findById(run.id);
+      expect(finalRun?.status).toBe('completed');
+      expect(finalRun?.metrics).toMatchObject({
+        totalCases: 2,
+        passedCases: 1,
+        timeoutCases: 1,
+      });
+      expect((finalRun?.metrics as any).totalCost).toBeCloseTo(0.01);
+    });
+
+    it('should not finalize if some topics are still pending', async () => {
+      const { run, cases } = await setupMultiCaseRun([
+        { assistantOutput: null },
+        { assistantOutput: null },
+      ]);
+
+      const runModel = new AgentEvalRunModel(serverDB, userId);
+      await runModel.update(run.id, { status: 'running' });
+      await serverDB
+        .update(agentEvalRuns)
+        .set({ startedAt: sql`NOW() - interval '30 minutes'` })
+        .where(eq(agentEvalRuns.id, run.id));
+
+      // Backdate only case 1 (case 2 stays recent → still pending)
+      const runTopicModel = new AgentEvalRunTopicModel(serverDB, userId);
+      const case1RunTopic = await runTopicModel.findByRunAndTestCase(run.id, cases[0].testCase.id);
+      await serverDB
+        .update(agentEvalRunTopics)
+        .set({ createdAt: sql`NOW() - interval '25 minutes'` })
+        .where(eq(agentEvalRunTopics.topicId, case1RunTopic!.topicId));
+
+      const freshRun = await runModel.findById(run.id);
+      const service = new AgentEvalRunService(serverDB, userId);
+      const changed = await service.checkAndHandleRunTimeout({
+        ...freshRun!,
+        config: { timeout: 1_200_000 },
+      });
+
+      expect(changed).toBe(true);
+
+      // Run should still be 'running' — case 2 is still pending
+      const afterRun = await runModel.findById(run.id);
+      expect(afterRun?.status).toBe('running');
+    });
+
+    it('should mark run as failed when all cases are timeout', async () => {
+      const { run } = await setupMultiCaseRun([
+        { assistantOutput: null },
+        { assistantOutput: null },
+      ]);
+
+      const runModel = new AgentEvalRunModel(serverDB, userId);
+      await runModel.update(run.id, { status: 'running' });
+      await serverDB
+        .update(agentEvalRuns)
+        .set({ startedAt: sql`NOW() - interval '30 minutes'` })
+        .where(eq(agentEvalRuns.id, run.id));
+
+      // Backdate all RunTopics
+      await serverDB
+        .update(agentEvalRunTopics)
+        .set({ createdAt: sql`NOW() - interval '25 minutes'` })
+        .where(eq(agentEvalRunTopics.runId, run.id));
+
+      const freshRun = await runModel.findById(run.id);
+      const service = new AgentEvalRunService(serverDB, userId);
+      await service.checkAndHandleRunTimeout({
+        ...freshRun!,
+        config: { timeout: 1_200_000 },
+      });
+
+      const finalRun = await runModel.findById(run.id);
+      expect(finalRun?.status).toBe('failed');
+      expect(finalRun?.metrics).toMatchObject({
+        totalCases: 2,
+        timeoutCases: 2,
+        passedCases: 0,
+        failedCases: 0,
+        errorCases: 0,
+      });
+    });
+
+    it('should mark run as failed when all cases are error + timeout', async () => {
+      const { run, cases } = await setupMultiCaseRun([
+        { assistantOutput: null },
+        { assistantOutput: null },
+      ]);
+
+      const runModel = new AgentEvalRunModel(serverDB, userId);
+      await runModel.update(run.id, { status: 'running' });
+      await serverDB
+        .update(agentEvalRuns)
+        .set({ startedAt: sql`NOW() - interval '30 minutes'` })
+        .where(eq(agentEvalRuns.id, run.id));
+
+      // Complete case 1 as error
+      const service = new AgentEvalRunService(serverDB, userId);
+      await service.recordTrajectoryCompletion({
+        runId: run.id,
+        status: 'error',
+        telemetry: { completionReason: 'rate_limit', duration: 500, errorMessage: 'Rate limited' },
+        testCaseId: cases[0].testCase.id,
+      });
+
+      // Backdate case 2 to trigger timeout
+      const runTopicModel = new AgentEvalRunTopicModel(serverDB, userId);
+      const case2RunTopic = await runTopicModel.findByRunAndTestCase(run.id, cases[1].testCase.id);
+      await serverDB
+        .update(agentEvalRunTopics)
+        .set({ createdAt: sql`NOW() - interval '25 minutes'` })
+        .where(eq(agentEvalRunTopics.topicId, case2RunTopic!.topicId));
+
+      const freshRun = await runModel.findById(run.id);
+      await service.checkAndHandleRunTimeout({
+        ...freshRun!,
+        config: { timeout: 1_200_000 },
+      });
+
+      const finalRun = await runModel.findById(run.id);
+      expect(finalRun?.status).toBe('failed');
+      expect(finalRun?.metrics).toMatchObject({
+        totalCases: 2,
+        errorCases: 1,
+        timeoutCases: 1,
+        passedCases: 0,
+      });
+    });
+
+    it('should return false and skip when run started less than timeout ago', async () => {
+      const service = new AgentEvalRunService(serverDB, userId);
+      const changed = await service.checkAndHandleRunTimeout({
+        config: { timeout: 1_200_000 },
+        id: 'any-run-id',
+        startedAt: new Date(), // just now
+      });
+
+      expect(changed).toBe(false);
+    });
+  });
+
+  describe('recordTrajectoryCompletion - timeout counting', () => {
+    it('should count timeout topics in completedCount', async () => {
+      const { run, cases } = await setupMultiCaseRun(
+        [{ assistantOutput: '42', expected: '42' }, { assistantOutput: null }],
+        { datasetEvalMode: 'contains' },
+      );
+
+      const runModel = new AgentEvalRunModel(serverDB, userId);
+      await runModel.update(run.id, { status: 'running' });
+      await serverDB
+        .update(agentEvalRuns)
+        .set({ startedAt: sql`NOW() - interval '30 minutes'` })
+        .where(eq(agentEvalRuns.id, run.id));
+
+      // Manually mark case 2 as timeout with evalResult (simulating what checkAndHandleRunTimeout does)
+      const runTopicModel = new AgentEvalRunTopicModel(serverDB, userId);
+      const case2RT = await runTopicModel.findByRunAndTestCase(run.id, cases[1].testCase.id);
+      await runTopicModel.updateByRunAndTopic(case2RT!.runId, case2RT!.topicId, {
+        evalResult: { completionReason: 'timeout', duration: 1_200_000, rubricScores: [] },
+        passed: false,
+        score: 0,
+        status: 'timeout',
+      });
+
+      // Now complete case 1 normally
+      const service = new AgentEvalRunService(serverDB, userId);
+      const result = await service.recordTrajectoryCompletion({
+        runId: run.id,
+        telemetry: { completionReason: 'stop', cost: 0.01, duration: 2000, totalTokens: 100 },
+        testCaseId: cases[0].testCase.id,
+      });
+
+      expect(result.completedCount).toBe(2); // 1 normal + 1 timeout
+      expect(result.allDone).toBe(true);
+
+      // Verify metrics include timeoutCases
+      const updatedRun = await runModel.findById(run.id);
+      expect(updatedRun?.metrics).toMatchObject({
+        completedCases: 2,
+        passedCases: 1,
+        timeoutCases: 1,
+      });
     });
   });
 

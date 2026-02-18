@@ -60,9 +60,9 @@ export const { POST } = serve<FinalizeRunPayload>(
 
     log('Metrics: %O', metrics);
 
-    // Step 4: Update run status (failed if all cases errored)
-    const runStatus =
-      metrics.errorCases && metrics.errorCases >= metrics.totalCases ? 'failed' : 'completed';
+    // Step 4: Update run status (failed if all cases errored/timed out)
+    const nonSuccessCases = (metrics.errorCases || 0) + (metrics.timeoutCases || 0);
+    const runStatus = nonSuccessCases >= metrics.totalCases ? 'failed' : 'completed';
 
     await context.run('agent-eval-run:update-run', async () => {
       const runModel = new AgentEvalRunModel(db, userId);

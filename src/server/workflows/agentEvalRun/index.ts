@@ -52,6 +52,7 @@ export interface FinalizeRunPayload {
 export interface OnTrajectoryCompletePayload {
   cost?: number;
   duration?: number;
+  errorMessage?: string;
   operationId: string;
   reason: string;
   runId: string;

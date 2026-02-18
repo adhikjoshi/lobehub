@@ -5,7 +5,7 @@ import { Flexbox, Tag } from '@lobehub/ui';
 import { Badge, Input, Select, Table, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { createStaticStyles } from 'antd-style';
-import { memo, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
@@ -22,6 +22,11 @@ const styles = createStaticStyles(({ css, cssVar }) => ({
   indexCell: css`
     font-family: monospace;
     font-size: 12px;
+    color: ${cssVar.colorTextTertiary};
+  `,
+  durationSub: css`
+    font-family: monospace;
+    font-size: 10px;
     color: ${cssVar.colorTextTertiary};
   `,
   monoCell: css`
@@ -64,7 +69,40 @@ const StatusBadge = memo<{ record: any }>(({ record }) => {
     return errorMsg ? <Tooltip title={errorMsg}>{badge}</Tooltip> : badge;
   }
 
+  if (status === 'timeout')
+    return <Badge color="orange" text={<BadgeText>{t('run.status.timeout')}</BadgeText>} />;
+
   return <Badge status="default" text={<BadgeText>{status}</BadgeText>} />;
+});
+
+const DurationCell = memo<{ ms: number }>(({ ms }) => {
+  const sec = ms / 1000;
+  if (sec < 60) {
+    return <span className={styles.monoCell}>{sec.toFixed(1)}s</span>;
+  }
+  const min = Math.floor(sec / 60);
+  const remSec = Math.floor(sec % 60);
+  return (
+    <Flexbox gap={2}>
+      <span className={styles.monoCell}>
+        {min}m {remSec}s
+      </span>
+      <span className={styles.durationSub}>{sec.toFixed(1)}s</span>
+    </Flexbox>
+  );
+});
+
+const RunningTimer = memo<{ startTime: string }>(({ startTime }) => {
+  const [elapsed, setElapsed] = useState(() => Date.now() - new Date(startTime).getTime());
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setElapsed(Date.now() - new Date(startTime).getTime());
+    }, 100);
+    return () => clearInterval(timer);
+  }, [startTime]);
+
+  return <DurationCell ms={elapsed} />;
 });
 
 const CaseResultsTable = memo<CaseResultsTableProps>(({ results, benchmarkId, runId }) => {
@@ -118,27 +156,16 @@ const CaseResultsTable = memo<CaseResultsTableProps>(({ results, benchmarkId, ru
       width: 100,
     },
     {
-      key: 'tokens',
-      render: (_: any, record: any) => {
-        const tokens = record.evalResult?.totalTokens;
-        return tokens !== undefined && tokens !== null ? (
-          <span className={styles.monoCell}>{formatShortenNumber(tokens)}</span>
-        ) : (
-          '-'
-        );
-      },
-      title: t('table.columns.tokens'),
-      width: 100,
-    },
-    {
       key: 'duration',
       render: (_: any, record: any) => {
         const duration = record.evalResult?.duration;
-        return duration !== undefined && duration !== null ? (
-          <span className={styles.monoCell}>{(duration / 1000).toFixed(1)}s</span>
-        ) : (
-          '-'
-        );
+        if (duration !== undefined && duration !== null) {
+          return <DurationCell ms={duration} />;
+        }
+        if (!record.status && record.createdAt) {
+          return <RunningTimer startTime={record.createdAt} />;
+        }
+        return '-';
       },
       title: t('table.columns.duration'),
       width: 100,
@@ -147,14 +174,21 @@ const CaseResultsTable = memo<CaseResultsTableProps>(({ results, benchmarkId, ru
       key: 'cost',
       render: (_: any, record: any) => {
         const cost = record.evalResult?.cost;
-        return cost !== undefined && cost !== null ? (
-          <span className={styles.monoCell}>${formatCost(cost)}</span>
-        ) : (
-          '-'
+        const tokens = record.evalResult?.totalTokens;
+        const hasCost = cost !== undefined && cost !== null;
+        const hasTokens = tokens !== undefined && tokens !== null;
+        if (!hasCost && !hasTokens) return '-';
+        return (
+          <Flexbox gap={2}>
+            {hasCost && <span className={styles.monoCell}>${formatCost(cost)}</span>}
+            {hasTokens && (
+              <span className={styles.durationSub}>{formatShortenNumber(tokens)} tokens</span>
+            )}
+          </Flexbox>
         );
       },
-      title: t('caseDetail.cost'),
-      width: 100,
+      title: t('table.columns.cost'),
+      width: 120,
     },
   ];
 

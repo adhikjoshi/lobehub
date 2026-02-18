@@ -141,8 +141,8 @@ const RunCard = memo<RunCardProps>(({ benchmarkId, run, onRefresh, onEdit }) => 
   const totalCases = metrics?.totalCases ?? 0;
   const passedCases = metrics?.passedCases ?? 0;
   const failedCases = metrics?.failedCases ?? 0;
-  const completedCases = passedCases + failedCases;
-  const errorCases = totalCases - completedCases;
+  const errorCases = metrics?.errorCases ?? 0;
+  const completedCases = passedCases + failedCases + errorCases;
   const progress = totalCases > 0 ? (completedCases / totalCases) * 100 : 0;
   const passRate = metrics?.passRate != null ? metrics.passRate * 100 : 0;
   const hasStats = (run.status === 'completed' || run.status === 'running') && completedCases > 0;
