@@ -181,6 +181,7 @@
   "run.config.agentId": "Agent",
   "run.config.concurrency": "Concurrency",
   "run.config.judgeModel": "Judge Model",
+  "run.config.maxSteps": "Max Steps",
   "run.config.model": "Model",
   "run.config.temperature": "Temperature",
   "run.config.timeout": "Timeout",

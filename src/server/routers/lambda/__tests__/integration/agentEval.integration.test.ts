@@ -997,6 +997,7 @@ describe('Agent Eval Router Integration Tests', () => {
 
         // Link run, topic, and test case
         await serverDB.insert(agentEvalRunTopics).values({
+          userId,
           runId: run.id,
           topicId: topic.id,
           testCaseId: testCase.id,

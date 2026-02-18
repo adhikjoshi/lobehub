@@ -3,6 +3,7 @@ import { evaluate } from '@lobechat/eval-rubric';
 import type {
   EvalBenchmarkRubric,
   EvalRunAgentSnapshot,
+  EvalRunConfig,
   EvalRunMetrics,
   EvalRunTopicResult,
   RubricType,
@@ -44,6 +45,7 @@ export class AgentEvalRunService {
   async createRun(params: {
     config?: {
       concurrency?: number;
+      maxSteps?: number;
       timeout?: number;
     };
     datasetId: string;
@@ -76,8 +78,16 @@ export class AgentEvalRunService {
   }
 
   async getRunDetails(id: string) {
-    const run = await this.runModel.findById(id);
+    let run = await this.runModel.findById(id);
     if (!run) return null;
+
+    // Check if a 'running' run has timed out
+    if (run.status === 'running') {
+      const timedOut = await this.checkAndHandleRunTimeout(run);
+      if (timedOut) {
+        run = (await this.runModel.findById(id))!;
+      }
+    }
 
     // Get dataset and run topics in parallel
     const [dataset, runTopics] = await Promise.all([
@@ -394,6 +404,31 @@ export class AgentEvalRunService {
       score: result.score,
       status: result.passed ? 'passed' : 'failed',
     });
+  }
+
+  /**
+   * Check each pending RunTopic individually against the per-case timeout.
+   * If a topic's createdAt + timeout has elapsed, mark it as 'timeout'.
+   * If all topics reach terminal state after this, mark the run as 'completed'.
+   * Returns true if any state was changed.
+   */
+  async checkAndHandleRunTimeout(run: {
+    config?: EvalRunConfig | null;
+    id: string;
+    startedAt?: Date | null;
+  }): Promise<boolean> {
+    const perCaseTimeout = (run.config?.timeout as number) ?? 1_200_000; // 20 min default
+    const now = Date.now();
+
+    // Early exit: if run started less than timeout ago, no topic could have timed out
+    if (run.startedAt && now - new Date(run.startedAt).getTime() < perCaseTimeout) {
+      return false;
+    }
+
+    // Single SQL: mark pending topics where created_at + timeout < NOW() as 'timeout'
+    const updated = await this.runTopicModel.batchMarkTimeout(run.id, perCaseTimeout);
+
+    return updated > 0;
   }
 
   private async snapshotAgentConfig(agentId: string): Promise<EvalRunAgentSnapshot | undefined> {

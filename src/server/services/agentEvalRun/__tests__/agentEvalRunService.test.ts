@@ -70,6 +70,7 @@ async function setupEvalChain(opts: {
   const [testCase] = await serverDB
     .insert(agentEvalTestCases)
     .values({
+      userId,
       content: { expected: opts.expected ?? '42', input: 'What is 6*7?' },
       datasetId: dataset.id,
       sortOrder: 1,
@@ -165,6 +166,7 @@ async function setupMultiCaseRun(
     const [testCase] = await serverDB
       .insert(agentEvalTestCases)
       .values({
+        userId,
         content: { expected: c.expected ?? '42', input: `Q${i}` },
         datasetId: dataset.id,
         sortOrder: i + 1,

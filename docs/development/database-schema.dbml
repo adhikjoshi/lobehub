@@ -143,6 +143,7 @@ table agent_eval_datasets {
 }
 
 table agent_eval_run_topics {
+  user_id text [not null]
   run_id text [not null]
   topic_id text [not null]
   test_case_id text [not null]
@@ -154,6 +155,7 @@ table agent_eval_run_topics {
 
   indexes {
     (run_id, topic_id) [pk]
+    user_id [name: 'agent_eval_run_topics_user_id_idx']
     run_id [name: 'agent_eval_run_topics_run_id_idx']
     test_case_id [name: 'agent_eval_run_topics_test_case_id_idx']
   }
@@ -183,6 +185,7 @@ table agent_eval_runs {
 
 table agent_eval_test_cases {
   id text [pk, not null]
+  user_id text [not null]
   dataset_id text [not null]
   content jsonb [not null]
   eval_mode text
@@ -194,6 +197,7 @@ table agent_eval_test_cases {
   updated_at "timestamp with time zone" [not null, default: `now()`]
 
   indexes {
+    user_id [name: 'agent_eval_test_cases_user_id_idx']
     dataset_id [name: 'agent_eval_test_cases_dataset_id_idx']
     sort_order [name: 'agent_eval_test_cases_sort_order_idx']
   }

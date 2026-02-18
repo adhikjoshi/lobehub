@@ -143,6 +143,7 @@ describe('AgentEvalTestCaseModel', () => {
       const [testCase] = await serverDB
         .insert(agentEvalTestCases)
         .values({
+          userId,
           datasetId,
           content: { input: 'Delete me' },
           sortOrder: 1,
@@ -168,6 +169,7 @@ describe('AgentEvalTestCaseModel', () => {
       const [testCase] = await serverDB
         .insert(agentEvalTestCases)
         .values({
+          userId,
           datasetId,
           content: { input: 'Find me' },
           sortOrder: 1,
@@ -191,16 +193,19 @@ describe('AgentEvalTestCaseModel', () => {
     beforeEach(async () => {
       await serverDB.insert(agentEvalTestCases).values([
         {
+          userId,
           datasetId,
           content: { input: 'Test 1' },
           sortOrder: 3,
         },
         {
+          userId,
           datasetId,
           content: { input: 'Test 2' },
           sortOrder: 1,
         },
         {
+          userId,
           datasetId,
           content: { input: 'Test 3' },
           sortOrder: 2,
@@ -267,9 +272,9 @@ describe('AgentEvalTestCaseModel', () => {
   describe('countByDatasetId', () => {
     it('should count test cases by dataset id', async () => {
       await serverDB.insert(agentEvalTestCases).values([
-        { datasetId, content: { input: 'Test 1' }, sortOrder: 1 },
-        { datasetId, content: { input: 'Test 2' }, sortOrder: 2 },
-        { datasetId, content: { input: 'Test 3' }, sortOrder: 3 },
+        { userId, datasetId, content: { input: 'Test 1' }, sortOrder: 1 },
+        { userId, datasetId, content: { input: 'Test 2' }, sortOrder: 2 },
+        { userId, datasetId, content: { input: 'Test 3' }, sortOrder: 3 },
       ]);
 
       const count = await testCaseModel.countByDatasetId(datasetId);
@@ -286,14 +291,14 @@ describe('AgentEvalTestCaseModel', () => {
     it('should return correct count after adding more test cases', async () => {
       await serverDB
         .insert(agentEvalTestCases)
-        .values([{ datasetId, content: { input: 'Test 1' }, sortOrder: 1 }]);
+        .values([{ userId, datasetId, content: { input: 'Test 1' }, sortOrder: 1 }]);
 
       let count = await testCaseModel.countByDatasetId(datasetId);
       expect(count).toBe(1);
 
       await serverDB
         .insert(agentEvalTestCases)
-        .values([{ datasetId, content: { input: 'Test 2' }, sortOrder: 2 }]);
+        .values([{ userId, datasetId, content: { input: 'Test 2' }, sortOrder: 2 }]);
 
       count = await testCaseModel.countByDatasetId(datasetId);
       expect(count).toBe(2);
@@ -305,6 +310,7 @@ describe('AgentEvalTestCaseModel', () => {
       const [testCase] = await serverDB
         .insert(agentEvalTestCases)
         .values({
+          userId,
           datasetId,
           content: { input: 'Original' },
           sortOrder: 1,
@@ -328,6 +334,7 @@ describe('AgentEvalTestCaseModel', () => {
       const [testCase] = await serverDB
         .insert(agentEvalTestCases)
         .values({
+          userId,
           datasetId,
           content: { input: 'Test' },
           sortOrder: 1,
@@ -354,6 +361,7 @@ describe('AgentEvalTestCaseModel', () => {
       const [testCase] = await serverDB
         .insert(agentEvalTestCases)
         .values({
+          userId,
           datasetId,
           content: {
             input: 'Original Input',

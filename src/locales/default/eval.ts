@@ -196,6 +196,7 @@ export default {
   'run.empty.title': 'No runs yet',
   'run.config.agentId': 'Agent',
   'run.config.concurrency': 'Concurrency',
+  'run.config.maxSteps': 'Max Steps',
   'run.config.judgeModel': 'Judge Model',
   'run.config.model': 'Model',
   'run.config.temperature': 'Temperature',

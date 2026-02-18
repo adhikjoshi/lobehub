@@ -63,6 +63,7 @@ export interface EvalRunConfig {
    */
   k?: number;
   maxConcurrency?: number;
+  maxSteps?: number;
   /**
    * Score threshold for a test case to be considered "passed"
    * @default 0.6

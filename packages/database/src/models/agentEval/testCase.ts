@@ -1,4 +1,4 @@
-import { count, eq, sql } from 'drizzle-orm';
+import { and, count, eq, sql } from 'drizzle-orm';
 
 import { agentEvalTestCases, type NewAgentEvalTestCase } from '../../schemas';
 import { type LobeChatDatabase } from '../../type';
@@ -15,32 +15,37 @@ export class AgentEvalTestCaseModel {
   /**
    * Create a single test case
    */
-  create = async (params: NewAgentEvalTestCase) => {
-    if (params.sortOrder === undefined || params.sortOrder === null) {
+  create = async (params: Omit<NewAgentEvalTestCase, 'userId'>) => {
+    let finalParams: NewAgentEvalTestCase = { ...params, userId: this.userId };
+
+    if (finalParams.sortOrder === undefined || finalParams.sortOrder === null) {
       const [maxResult] = await this.db
         .select({ max: sql<number>`COALESCE(MAX(${agentEvalTestCases.sortOrder}), -1)` })
         .from(agentEvalTestCases)
-        .where(eq(agentEvalTestCases.datasetId, params.datasetId));
+        .where(eq(agentEvalTestCases.datasetId, finalParams.datasetId));
 
-      params = { ...params, sortOrder: (maxResult?.max ?? -1) + 1 };
+      finalParams = { ...finalParams, sortOrder: (maxResult?.max ?? -1) + 1 };
     }
 
-    const [result] = await this.db.insert(agentEvalTestCases).values(params).returning();
+    const [result] = await this.db.insert(agentEvalTestCases).values(finalParams).returning();
     return result;
   };
 
   /**
    * Batch create test cases
    */
-  batchCreate = async (cases: NewAgentEvalTestCase[]) => {
-    return this.db.insert(agentEvalTestCases).values(cases).returning();
+  batchCreate = async (cases: Omit<NewAgentEvalTestCase, 'userId'>[]) => {
+    const withUserId = cases.map((c) => ({ ...c, userId: this.userId }));
+    return this.db.insert(agentEvalTestCases).values(withUserId).returning();
   };
 
   /**
    * Delete a test case by id
    */
   delete = async (id: string) => {
-    return this.db.delete(agentEvalTestCases).where(eq(agentEvalTestCases.id, id));
+    return this.db
+      .delete(agentEvalTestCases)
+      .where(and(eq(agentEvalTestCases.id, id), eq(agentEvalTestCases.userId, this.userId)));
   };
 
   /**
@@ -50,7 +55,7 @@ export class AgentEvalTestCaseModel {
     const [result] = await this.db
       .select()
       .from(agentEvalTestCases)
-      .where(eq(agentEvalTestCases.id, id))
+      .where(and(eq(agentEvalTestCases.id, id), eq(agentEvalTestCases.userId, this.userId)))
       .limit(1);
     return result;
   };
@@ -62,7 +67,12 @@ export class AgentEvalTestCaseModel {
     const query = this.db
       .select()
       .from(agentEvalTestCases)
-      .where(eq(agentEvalTestCases.datasetId, datasetId))
+      .where(
+        and(
+          eq(agentEvalTestCases.datasetId, datasetId),
+          eq(agentEvalTestCases.userId, this.userId),
+        ),
+      )
       .orderBy(agentEvalTestCases.sortOrder);
 
     if (limit !== undefined) {
@@ -82,18 +92,23 @@ export class AgentEvalTestCaseModel {
     const result = await this.db
       .select({ value: count() })
       .from(agentEvalTestCases)
-      .where(eq(agentEvalTestCases.datasetId, datasetId));
+      .where(
+        and(
+          eq(agentEvalTestCases.datasetId, datasetId),
+          eq(agentEvalTestCases.userId, this.userId),
+        ),
+      );
     return Number(result[0]?.value) || 0;
   };
 
   /**
    * Update test case
    */
-  update = async (id: string, value: Partial<NewAgentEvalTestCase>) => {
+  update = async (id: string, value: Partial<Omit<NewAgentEvalTestCase, 'userId'>>) => {
     const [result] = await this.db
       .update(agentEvalTestCases)
       .set({ ...value, updatedAt: new Date() })
-      .where(eq(agentEvalTestCases.id, id))
+      .where(and(eq(agentEvalTestCases.id, id), eq(agentEvalTestCases.userId, this.userId)))
       .returning();
     return result;
   };

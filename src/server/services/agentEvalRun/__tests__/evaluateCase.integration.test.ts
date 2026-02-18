@@ -76,6 +76,7 @@ async function setupEvalChain(opts: {
   const [testCase] = await serverDB
     .insert(agentEvalTestCases)
     .values({
+      userId,
       content: { expected: opts.expected ?? '42', input: 'What is 6*7?' },
       datasetId: dataset.id,
       evalConfig: opts.testCaseEvalConfig,

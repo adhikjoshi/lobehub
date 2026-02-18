@@ -1,7 +1,7 @@
 'use client';
 
 import { formatCost, formatShortenNumber } from '@lobechat/utils';
-import { Flexbox } from '@lobehub/ui';
+import { Flexbox, Tag } from '@lobehub/ui';
 import { Badge, Input, Select, Table, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { createStaticStyles } from 'antd-style';
@@ -27,7 +27,7 @@ const styles = createStaticStyles(({ css, cssVar }) => ({
   monoCell: css`
     font-family: monospace;
     font-size: 12px;
-    color: ${cssVar.colorTextTertiary};
+    color: ${cssVar.colorTextSecondary};
   `,
 }));
 
@@ -54,11 +54,9 @@ const StatusBadge = memo<{ record: any }>(({ record }) => {
   if (!status)
     return <Badge status="processing" text={<BadgeText>{t('run.status.running')}</BadgeText>} />;
 
-  if (status === 'passed')
-    return <Badge color="green" text={<BadgeText>{t('table.filter.passed')}</BadgeText>} />;
+  if (status === 'passed') return <Tag color="green">{t('table.filter.passed')}</Tag>;
 
-  if (status === 'failed')
-    return <Badge color="red" text={<BadgeText>{t('table.filter.failed')}</BadgeText>} />;
+  if (status === 'failed') return <Tag color="red">{t('table.filter.failed')}</Tag>;
 
   if (status === 'error') {
     const errorMsg = record.evalResult?.error;
@@ -120,6 +118,19 @@ const CaseResultsTable = memo<CaseResultsTableProps>(({ results, benchmarkId, ru
       width: 100,
     },
     {
+      key: 'tokens',
+      render: (_: any, record: any) => {
+        const tokens = record.evalResult?.totalTokens;
+        return tokens !== undefined && tokens !== null ? (
+          <span className={styles.monoCell}>{formatShortenNumber(tokens)}</span>
+        ) : (
+          '-'
+        );
+      },
+      title: t('table.columns.tokens'),
+      width: 100,
+    },
+    {
       key: 'duration',
       render: (_: any, record: any) => {
         const duration = record.evalResult?.duration;
@@ -143,19 +154,6 @@ const CaseResultsTable = memo<CaseResultsTableProps>(({ results, benchmarkId, ru
         );
       },
       title: t('caseDetail.cost'),
-      width: 100,
-    },
-    {
-      key: 'tokens',
-      render: (_: any, record: any) => {
-        const tokens = record.evalResult?.totalTokens;
-        return tokens !== undefined && tokens !== null ? (
-          <span className={styles.monoCell}>{formatShortenNumber(tokens)}</span>
-        ) : (
-          '-'
-        );
-      },
-      title: t('table.columns.tokens'),
       width: 100,
     },
   ];

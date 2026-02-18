@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { getTestDB } from '../../../core/getTestDB';
@@ -67,11 +67,13 @@ beforeEach(async () => {
     .insert(agentEvalTestCases)
     .values([
       {
+        userId,
         datasetId,
         content: { input: 'Test question 1' },
         sortOrder: 1,
       },
       {
+        userId,
         datasetId,
         content: { input: 'Test question 2' },
         sortOrder: 2,
@@ -165,11 +167,13 @@ describe('AgentEvalRunTopicModel', () => {
     beforeEach(async () => {
       await serverDB.insert(agentEvalRunTopics).values([
         {
+          userId,
           runId,
           topicId: topicId1,
           testCaseId: testCaseId1,
         },
         {
+          userId,
           runId,
           topicId: topicId2,
           testCaseId: testCaseId2,
@@ -229,11 +233,13 @@ describe('AgentEvalRunTopicModel', () => {
     beforeEach(async () => {
       await serverDB.insert(agentEvalRunTopics).values([
         {
+          userId,
           runId,
           topicId: topicId1,
           testCaseId: testCaseId1,
         },
         {
+          userId,
           runId,
           topicId: topicId2,
           testCaseId: testCaseId2,
@@ -272,6 +278,7 @@ describe('AgentEvalRunTopicModel', () => {
         .returning();
 
       await serverDB.insert(agentEvalRunTopics).values({
+        userId,
         runId: otherRun.id,
         topicId: otherTopic.id,
         testCaseId: testCaseId1,
@@ -291,11 +298,13 @@ describe('AgentEvalRunTopicModel', () => {
     beforeEach(async () => {
       await serverDB.insert(agentEvalRunTopics).values([
         {
+          userId,
           runId,
           topicId: topicId1,
           testCaseId: testCaseId1,
         },
         {
+          userId,
           runId,
           topicId: topicId2,
           testCaseId: testCaseId2,
@@ -315,6 +324,7 @@ describe('AgentEvalRunTopicModel', () => {
       const [newTestCase] = await serverDB
         .insert(agentEvalTestCases)
         .values({
+          userId,
           datasetId,
           content: { input: 'Unused test case' },
           sortOrder: 3,
@@ -331,11 +341,13 @@ describe('AgentEvalRunTopicModel', () => {
     beforeEach(async () => {
       await serverDB.insert(agentEvalRunTopics).values([
         {
+          userId,
           runId,
           topicId: topicId1,
           testCaseId: testCaseId1,
         },
         {
+          userId,
           runId,
           topicId: topicId2,
           testCaseId: testCaseId2,
@@ -380,6 +392,7 @@ describe('AgentEvalRunTopicModel', () => {
   describe('updateByRunAndTopic', () => {
     beforeEach(async () => {
       await serverDB.insert(agentEvalRunTopics).values({
+        userId,
         runId,
         topicId: topicId1,
         testCaseId: testCaseId1,
@@ -448,9 +461,143 @@ describe('AgentEvalRunTopicModel', () => {
     });
   });
 
+  describe('batchMarkTimeout', () => {
+    it('should mark old pending topics as timeout, leave recent ones alone', async () => {
+      // Create 3 topics
+      const [topic3] = await serverDB
+        .insert(topics)
+        .values({ userId, title: 'Topic 3', trigger: 'eval', mode: 'test' })
+        .returning();
+
+      await serverDB.insert(agentEvalRunTopics).values([
+        { userId, runId, topicId: topicId1, testCaseId: testCaseId1, status: 'pending' },
+        { userId, runId, topicId: topicId2, testCaseId: testCaseId2, status: 'pending' },
+        { userId, runId, topicId: topic3.id, testCaseId: testCaseId1, status: 'pending' },
+      ]);
+
+      // Backdate topic1 to 30 min ago, topic2 to 25 min ago, leave topic3 recent
+      await serverDB
+        .update(agentEvalRunTopics)
+        .set({ createdAt: sql`NOW() - interval '30 minutes'` })
+        .where(eq(agentEvalRunTopics.topicId, topicId1));
+      await serverDB
+        .update(agentEvalRunTopics)
+        .set({ createdAt: sql`NOW() - interval '25 minutes'` })
+        .where(eq(agentEvalRunTopics.topicId, topicId2));
+
+      // Timeout = 20 min (1_200_000 ms)
+      const count = await runTopicModel.batchMarkTimeout(runId, 1_200_000);
+
+      expect(count).toBe(2); // topic1 (30min) and topic2 (25min) > 20min
+
+      const all = await serverDB.query.agentEvalRunTopics.findMany({
+        where: eq(agentEvalRunTopics.runId, runId),
+      });
+
+      const statusMap = Object.fromEntries(all.map((r) => [r.topicId, r.status]));
+      expect(statusMap[topicId1]).toBe('timeout');
+      expect(statusMap[topicId2]).toBe('timeout');
+      expect(statusMap[topic3.id]).toBe('pending'); // recent, not timed out
+    });
+
+    it('should not touch topics already in terminal state', async () => {
+      await serverDB.insert(agentEvalRunTopics).values([
+        { userId, runId, topicId: topicId1, testCaseId: testCaseId1, status: 'passed' },
+        { userId, runId, topicId: topicId2, testCaseId: testCaseId2, status: 'pending' },
+      ]);
+
+      // Backdate both to 30 min ago
+      await serverDB
+        .update(agentEvalRunTopics)
+        .set({ createdAt: sql`NOW() - interval '30 minutes'` })
+        .where(eq(agentEvalRunTopics.runId, runId));
+
+      const count = await runTopicModel.batchMarkTimeout(runId, 1_200_000);
+
+      expect(count).toBe(1); // only topic2 (pending), not topic1 (passed)
+
+      const all = await serverDB.query.agentEvalRunTopics.findMany({
+        where: eq(agentEvalRunTopics.runId, runId),
+      });
+      const statusMap = Object.fromEntries(all.map((r) => [r.topicId, r.status]));
+      expect(statusMap[topicId1]).toBe('passed');
+      expect(statusMap[topicId2]).toBe('timeout');
+    });
+
+    it('should handle null status as pending', async () => {
+      await serverDB.insert(agentEvalRunTopics).values([
+        { userId, runId, topicId: topicId1, testCaseId: testCaseId1 }, // status defaults to null
+      ]);
+
+      await serverDB
+        .update(agentEvalRunTopics)
+        .set({ createdAt: sql`NOW() - interval '30 minutes'` })
+        .where(eq(agentEvalRunTopics.topicId, topicId1));
+
+      const count = await runTopicModel.batchMarkTimeout(runId, 1_200_000);
+
+      expect(count).toBe(1);
+
+      const [row] = await serverDB.query.agentEvalRunTopics.findMany({
+        where: eq(agentEvalRunTopics.topicId, topicId1),
+      });
+      expect(row.status).toBe('timeout');
+    });
+
+    it('should return 0 when no topics need timeout', async () => {
+      // All topics are recent (just created)
+      await serverDB.insert(agentEvalRunTopics).values([
+        { userId, runId, topicId: topicId1, testCaseId: testCaseId1, status: 'pending' },
+        { userId, runId, topicId: topicId2, testCaseId: testCaseId2, status: 'pending' },
+      ]);
+
+      const count = await runTopicModel.batchMarkTimeout(runId, 1_200_000);
+
+      expect(count).toBe(0);
+    });
+
+    it('should not affect topics from other runs', async () => {
+      const [otherRun] = await serverDB
+        .insert(agentEvalRuns)
+        .values({ datasetId, userId, status: 'running' })
+        .returning();
+      const [otherTopic] = await serverDB
+        .insert(topics)
+        .values({ userId, title: 'Other', trigger: 'eval' })
+        .returning();
+
+      await serverDB.insert(agentEvalRunTopics).values([
+        { userId, runId, topicId: topicId1, testCaseId: testCaseId1, status: 'pending' },
+        {
+          userId,
+          runId: otherRun.id,
+          topicId: otherTopic.id,
+          testCaseId: testCaseId1,
+          status: 'pending',
+        },
+      ]);
+
+      // Backdate both
+      await serverDB
+        .update(agentEvalRunTopics)
+        .set({ createdAt: sql`NOW() - interval '30 minutes'` });
+
+      const count = await runTopicModel.batchMarkTimeout(runId, 1_200_000);
+
+      expect(count).toBe(1);
+
+      // Other run's topic should still be pending
+      const [otherRow] = await serverDB.query.agentEvalRunTopics.findMany({
+        where: eq(agentEvalRunTopics.topicId, otherTopic.id),
+      });
+      expect(otherRow.status).toBe('pending');
+    });
+  });
+
   describe('cascade deletion', () => {
     beforeEach(async () => {
       await serverDB.insert(agentEvalRunTopics).values({
+        userId,
         runId,
         topicId: topicId1,
         testCaseId: testCaseId1,

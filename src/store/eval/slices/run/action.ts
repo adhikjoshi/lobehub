@@ -15,7 +15,7 @@ const FETCH_RUN_RESULTS_KEY = 'FETCH_EVAL_RUN_RESULTS';
 export interface RunAction {
   abortRun: (id: string) => Promise<void>;
   createRun: (params: {
-    config?: { concurrency?: number; timeout?: number };
+    config?: { concurrency?: number; maxSteps?: number; timeout?: number };
     datasetId: string;
     name?: string;
     targetAgentId?: string;

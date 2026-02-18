@@ -573,6 +573,7 @@ export const agentEvalRouter = router({
         config: z
           .object({
             concurrency: z.number().min(1).max(10).default(5).optional(),
+            maxSteps: z.number().min(1).max(1000).default(100).optional(),
             timeout: z.number().min(30_000).max(600_000).default(300_000).optional(),
           })
           .optional(),
@@ -762,15 +763,23 @@ export const agentEvalRouter = router({
   getRunProgress: agentEvalProcedure
     .input(z.object({ id: z.string() }))
     .query(async ({ input, ctx }) => {
-      const run = await ctx.runModel.findById(input.id);
+      let run = await ctx.runModel.findById(input.id);
       if (!run) {
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Run not found' });
+      }
+
+      // Check if a 'running' run has timed out
+      if (run.status === 'running') {
+        const timedOut = await ctx.runService.checkAndHandleRunTimeout(run);
+        if (timedOut) {
+          run = (await ctx.runModel.findById(input.id))!;
+        }
       }
 
       return {
         status: run.status,
         metrics: run.metrics,
-        startedAt: run.createdAt,
+        startedAt: run.startedAt,
         updatedAt: run.updatedAt,
       };
     }),

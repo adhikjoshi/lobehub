@@ -126,6 +126,10 @@ export const agentEvalTestCases = pgTable(
       .$defaultFn(() => idGenerator('evalTestCases'))
       .primaryKey(),
 
+    userId: text('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+
     datasetId: text('dataset_id')
       .references(() => agentEvalDatasets.id, { onDelete: 'cascade' })
       .notNull(),
@@ -142,6 +146,7 @@ export const agentEvalTestCases = pgTable(
     ...timestamps,
   },
   (t) => [
+    index('agent_eval_test_cases_user_id_idx').on(t.userId),
     index('agent_eval_test_cases_dataset_id_idx').on(t.datasetId),
     index('agent_eval_test_cases_sort_order_idx').on(t.sortOrder),
   ],
@@ -203,6 +208,10 @@ export type AgentEvalRunItem = typeof agentEvalRuns.$inferSelect;
 export const agentEvalRunTopics = pgTable(
   'agent_eval_run_topics',
   {
+    userId: text('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+
     runId: text('run_id')
       .references(() => agentEvalRuns.id, { onDelete: 'cascade' })
       .notNull(),
@@ -216,7 +225,7 @@ export const agentEvalRunTopics = pgTable(
       .notNull(),
 
     status: text('status', {
-      enum: ['pending', 'passed', 'failed', 'error'],
+      enum: ['pending', 'passed', 'failed', 'error', 'timeout'],
     }),
 
     score: real('score'),
@@ -227,6 +236,7 @@ export const agentEvalRunTopics = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.runId, t.topicId] }),
+    index('agent_eval_run_topics_user_id_idx').on(t.userId),
     index('agent_eval_run_topics_run_id_idx').on(t.runId),
     index('agent_eval_run_topics_test_case_id_idx').on(t.testCaseId),
   ],

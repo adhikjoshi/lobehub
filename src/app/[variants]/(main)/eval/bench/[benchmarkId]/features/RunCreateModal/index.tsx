@@ -104,6 +104,7 @@ const RunCreateModal = memo<RunCreateModalProps>(({ open, onClose, benchmarkId, 
     const run = await createRun({
       config: {
         concurrency: values.concurrency,
+        maxSteps: values.maxSteps,
         timeout: values.timeout,
       },
       datasetId: values.datasetId,
@@ -249,6 +250,20 @@ const RunCreateModal = memo<RunCreateModalProps>(({ open, onClose, benchmarkId, 
                 style={{ marginBottom: 0 }}
               >
                 <InputNumber max={10} min={1} style={{ width: '100%' }} variant="filled" />
+              </Form.Item>
+              <Form.Item
+                initialValue={100}
+                label={t('run.config.maxSteps')}
+                name="maxSteps"
+                style={{ marginBottom: 0 }}
+              >
+                <InputNumber
+                  max={1000}
+                  min={1}
+                  step={10}
+                  style={{ width: '100%' }}
+                  variant="filled"
+                />
               </Form.Item>
               <Form.Item
                 initialValue={300_000}

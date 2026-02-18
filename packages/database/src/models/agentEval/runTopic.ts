@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, lt, or } from 'drizzle-orm';
 
 import {
   agentEvalRuns,
@@ -22,9 +22,10 @@ export class AgentEvalRunTopicModel {
   /**
    * Batch create run-topic associations
    */
-  batchCreate = async (items: NewAgentEvalRunTopic[]) => {
+  batchCreate = async (items: Omit<NewAgentEvalRunTopic, 'userId'>[]) => {
     if (items.length === 0) return [];
-    return this.db.insert(agentEvalRunTopics).values(items).returning();
+    const withUserId = items.map((item) => ({ ...item, userId: this.userId }));
+    return this.db.insert(agentEvalRunTopics).values(withUserId).returning();
   };
 
   /**
@@ -47,7 +48,7 @@ export class AgentEvalRunTopicModel {
       .from(agentEvalRunTopics)
       .leftJoin(agentEvalTestCases, eq(agentEvalRunTopics.testCaseId, agentEvalTestCases.id))
       .leftJoin(topics, eq(agentEvalRunTopics.topicId, topics.id))
-      .where(eq(agentEvalRunTopics.runId, runId))
+      .where(and(eq(agentEvalRunTopics.runId, runId), eq(agentEvalRunTopics.userId, this.userId)))
       .orderBy(asc(agentEvalTestCases.sortOrder));
 
     return rows;
@@ -57,7 +58,9 @@ export class AgentEvalRunTopicModel {
    * Delete all run-topic associations for a run
    */
   deleteByRunId = async (runId: string) => {
-    return this.db.delete(agentEvalRunTopics).where(eq(agentEvalRunTopics.runId, runId));
+    return this.db
+      .delete(agentEvalRunTopics)
+      .where(and(eq(agentEvalRunTopics.runId, runId), eq(agentEvalRunTopics.userId, this.userId)));
   };
 
   /**
@@ -79,7 +82,12 @@ export class AgentEvalRunTopicModel {
       .from(agentEvalRunTopics)
       .leftJoin(agentEvalRuns, eq(agentEvalRunTopics.runId, agentEvalRuns.id))
       .leftJoin(topics, eq(agentEvalRunTopics.topicId, topics.id))
-      .where(eq(agentEvalRunTopics.testCaseId, testCaseId))
+      .where(
+        and(
+          eq(agentEvalRunTopics.testCaseId, testCaseId),
+          eq(agentEvalRunTopics.userId, this.userId),
+        ),
+      )
       .orderBy(desc(agentEvalRunTopics.createdAt));
 
     return rows;
@@ -106,11 +114,36 @@ export class AgentEvalRunTopicModel {
       .leftJoin(agentEvalTestCases, eq(agentEvalRunTopics.testCaseId, agentEvalTestCases.id))
       .leftJoin(topics, eq(agentEvalRunTopics.topicId, topics.id))
       .where(
-        and(eq(agentEvalRunTopics.runId, runId), eq(agentEvalRunTopics.testCaseId, testCaseId)),
+        and(
+          eq(agentEvalRunTopics.runId, runId),
+          eq(agentEvalRunTopics.testCaseId, testCaseId),
+          eq(agentEvalRunTopics.userId, this.userId),
+        ),
       )
       .limit(1);
 
     return row;
+  };
+
+  /**
+   * Batch mark timed-out RunTopics:
+   * Per-row check: created_at + timeoutMs < NOW()
+   */
+  batchMarkTimeout = async (runId: string, timeoutMs: number) => {
+    const deadline = new Date(Date.now() - timeoutMs);
+    const result = await this.db
+      .update(agentEvalRunTopics)
+      .set({ status: 'timeout' })
+      .where(
+        and(
+          eq(agentEvalRunTopics.userId, this.userId),
+          eq(agentEvalRunTopics.runId, runId),
+          or(eq(agentEvalRunTopics.status, 'pending'), isNull(agentEvalRunTopics.status)),
+          lt(agentEvalRunTopics.createdAt, deadline),
+        ),
+      )
+      .returning();
+    return result.length;
   };
 
   /**
@@ -124,7 +157,13 @@ export class AgentEvalRunTopicModel {
     const [result] = await this.db
       .update(agentEvalRunTopics)
       .set(value)
-      .where(and(eq(agentEvalRunTopics.runId, runId), eq(agentEvalRunTopics.topicId, topicId)))
+      .where(
+        and(
+          eq(agentEvalRunTopics.userId, this.userId),
+          eq(agentEvalRunTopics.runId, runId),
+          eq(agentEvalRunTopics.topicId, topicId),
+        ),
+      )
       .returning();
     return result;
   };
