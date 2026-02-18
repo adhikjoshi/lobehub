@@ -485,11 +485,13 @@ describe('Agent Eval Router Integration Tests', () => {
             datasetId: dataset.id,
             content: { input: 'What is AI?', expected: 'Artificial Intelligence' },
             sortOrder: 0,
+            userId,
           },
           {
             datasetId: dataset.id,
             content: { input: 'What is ML?', expected: 'Machine Learning' },
             sortOrder: 1,
+            userId,
           },
         ]);
 
@@ -608,16 +610,19 @@ describe('Agent Eval Router Integration Tests', () => {
             datasetId,
             content: { input: 'Test 1' },
             sortOrder: 1,
+            userId,
           },
           {
             datasetId,
             content: { input: 'Test 2' },
             sortOrder: 2,
+            userId,
           },
           {
             datasetId,
             content: { input: 'Test 3' },
             sortOrder: 3,
+            userId,
           },
         ]);
       });
@@ -981,6 +986,7 @@ describe('Agent Eval Router Integration Tests', () => {
             datasetId,
             content: { input: 'Test question' },
             sortOrder: 1,
+            userId,
           })
           .returning();
 

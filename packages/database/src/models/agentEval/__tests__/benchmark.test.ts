@@ -11,7 +11,7 @@ import {
 } from '../../../schemas';
 import { AgentEvalBenchmarkModel } from '../benchmark';
 
-let serverDB = await getTestDB();
+const serverDB = await getTestDB();
 
 const userId = 'benchmark-test-user';
 const benchmarkModel = new AgentEvalBenchmarkModel(serverDB, userId);
@@ -48,7 +48,7 @@ describe('AgentEvalBenchmarkModel', () => {
             name: 'accuracy',
             type: 'llm-rubric' as const,
             config: { criteria: 'Measures accuracy' },
-            weight: 1.0,
+            weight: 1,
             threshold: 0.7,
           },
         ],
@@ -235,9 +235,9 @@ describe('AgentEvalBenchmarkModel', () => {
 
       // Add 3 test cases to the dataset
       await serverDB.insert(agentEvalTestCases).values([
-        { datasetId: dataset.id, content: { input: 'test' }, sortOrder: 1 },
-        { datasetId: dataset.id, content: { input: 'test' }, sortOrder: 2 },
-        { datasetId: dataset.id, content: { input: 'test' }, sortOrder: 3 },
+        { datasetId: dataset.id, content: { input: 'test' }, sortOrder: 1, userId },
+        { datasetId: dataset.id, content: { input: 'test' }, sortOrder: 2, userId },
+        { datasetId: dataset.id, content: { input: 'test' }, sortOrder: 3, userId },
       ]);
 
       const results = await benchmarkModel.query(true);

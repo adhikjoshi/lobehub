@@ -10,7 +10,7 @@ import {
 } from '../../../schemas';
 import { AgentEvalDatasetModel } from '../dataset';
 
-let serverDB = await getTestDB();
+const serverDB = await getTestDB();
 
 const userId = 'dataset-test-user';
 const userId2 = 'dataset-test-user-2';
@@ -141,7 +141,7 @@ describe('AgentEvalDatasetModel', () => {
           identifier: 'benchmark-2',
           name: 'Benchmark 2',
           rubrics: [],
-    
+
           isSystem: false,
         })
         .returning();
@@ -278,11 +278,13 @@ describe('AgentEvalDatasetModel', () => {
           datasetId: dataset.id,
           content: { input: 'Test 1' },
           sortOrder: 1,
+          userId,
         },
         {
           datasetId: dataset.id,
           content: { input: 'Test 2' },
           sortOrder: 2,
+          userId,
         },
       ]);
 

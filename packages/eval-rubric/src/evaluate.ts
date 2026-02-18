@@ -55,7 +55,7 @@ export const evaluate = async (
     if (testCase.expected) {
       rubrics = [
         {
-          config: {},
+          config: {} as any,
           id: 'default-contains',
           name: 'Default Contains',
           type: 'contains',
