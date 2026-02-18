@@ -168,6 +168,7 @@ table agent_eval_runs {
   status text [not null, default: 'idle']
   config jsonb
   metrics jsonb
+  started_at "timestamp with time zone"
   accessed_at "timestamp with time zone" [not null, default: `now()`]
   created_at "timestamp with time zone" [not null, default: `now()`]
   updated_at "timestamp with time zone" [not null, default: `now()`]

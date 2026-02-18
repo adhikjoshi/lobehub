@@ -229,7 +229,7 @@ export class AgentEvalRunService {
   }
 
   async evaluateAndFinalizeRun(params: {
-    run: { id: string; updatedAt?: Date | string };
+    run: { id: string; metrics?: EvalRunMetrics | null; startedAt?: Date | null };
     runTopics: Array<{
       evalResult?: EvalRunTopicResult | null;
       passed?: boolean | null;
@@ -291,10 +291,9 @@ export class AgentEvalRunService {
       rubricScores[rubricId] = acc.count > 0 ? acc.sum / acc.count : 0;
     }
 
-    // Wall-clock duration: from when the run started (updatedAt = set to 'running') to now
-    const wallClockDuration = run.updatedAt
-      ? Date.now() - new Date(run.updatedAt).getTime()
-      : undefined;
+    // Wall-clock duration: from startedAt (DB column, set when run enters 'running') to now
+    const startedAt = run.startedAt ? new Date(run.startedAt).getTime() : undefined;
+    const wallClockDuration = startedAt ? Date.now() - startedAt : undefined;
 
     return {
       averageScore: evaluatedCases > 0 ? totalScore / evaluatedCases : 0,
@@ -369,11 +368,8 @@ export class AgentEvalRunService {
           weight: 1,
         },
       ];
-    } else if (benchmarkRubrics && benchmarkRubrics.length > 0) {
-      effectiveRubrics = benchmarkRubrics;
     } else {
-      // No eval rules configured at any level — skip evaluation
-      return;
+      effectiveRubrics = benchmarkRubrics ?? [];
     }
 
     // Run evaluation

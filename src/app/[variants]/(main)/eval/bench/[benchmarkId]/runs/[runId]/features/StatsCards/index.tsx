@@ -87,6 +87,7 @@ const StatsCards = memo<StatsCardsProps>(({ metrics }) => {
       subtitle:
         totalCases > 0 ? `${t('table.filter.passed')} ${passedCount} / ${totalCases}` : undefined,
       value: metrics?.passRate !== undefined ? `${Math.round(metrics.passRate * 100)}%` : '-',
+      valueSuffix: undefined,
     },
     {
       bgColor: cssVar.colorWarningBg,

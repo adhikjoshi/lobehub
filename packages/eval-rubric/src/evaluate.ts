@@ -46,11 +46,25 @@ export const evaluate = async (
   params: { actual: string; rubrics: EvalBenchmarkRubric[]; testCase: EvalTestCaseContent },
   options: EvaluateOptions = {},
 ): Promise<EvaluateResult> => {
-  const { actual: actualOutput, rubrics, testCase } = params;
+  const { actual: actualOutput, rubrics: inputRubrics, testCase } = params;
   const { passThreshold = 0.6, matchContext } = options;
 
+  let rubrics = inputRubrics;
+
   if (!rubrics || rubrics.length === 0) {
-    return { passed: false, reason: 'No rubrics configured', rubricResults: [], score: 0 };
+    if (testCase.expected) {
+      rubrics = [
+        {
+          config: {},
+          id: 'default-contains',
+          name: 'Default Contains',
+          type: 'contains',
+          weight: 1,
+        },
+      ];
+    } else {
+      return { passed: false, reason: 'No rubrics configured', rubricResults: [], score: 0 };
+    }
   }
 
   const rubricResults: RubricResult[] = [];

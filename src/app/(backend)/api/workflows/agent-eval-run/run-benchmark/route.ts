@@ -107,6 +107,7 @@ export const { POST } = serve<RunBenchmarkPayload>(
           passedCases: 0,
           totalCases: allTestCaseIds.length,
         },
+        startedAt: new Date(),
         status: 'running',
       }),
     );

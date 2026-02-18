@@ -78,8 +78,26 @@ describe('evaluate', () => {
     expect(result.passed).toBe(false); // below 0.6 threshold
   });
 
-  it('should return empty results for no rubrics', async () => {
+  it('should use default contains when no rubrics but expected exists', async () => {
     const testCase: EvalTestCaseContent = { expected: '42', input: '...' };
+    const result = await evaluate({ actual: 'The answer is 42', rubrics: [], testCase });
+    expect(result.passed).toBe(true);
+    expect(result.score).toBe(1);
+    expect(result.rubricResults).toHaveLength(1);
+    expect(result.rubricResults[0].rubricId).toBe('default-contains');
+  });
+
+  it('should fail with default contains when actual does not contain expected', async () => {
+    const testCase: EvalTestCaseContent = { expected: '42', input: '...' };
+    const result = await evaluate({ actual: 'I have no idea', rubrics: [], testCase });
+    expect(result.passed).toBe(false);
+    expect(result.score).toBe(0);
+    expect(result.rubricResults).toHaveLength(1);
+    expect(result.rubricResults[0].rubricId).toBe('default-contains');
+  });
+
+  it('should return failed with no rubrics and no expected', async () => {
+    const testCase: EvalTestCaseContent = { input: '...' };
     const result = await evaluate({ actual: '42', rubrics: [], testCase });
     expect(result.passed).toBe(false);
     expect(result.rubricResults).toHaveLength(0);

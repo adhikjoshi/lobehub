@@ -53,7 +53,7 @@ export const { POST } = serve<FinalizeRunPayload>(
     const metrics = await context.run('agent-eval-run:aggregate-metrics', async () => {
       const service = new AgentEvalRunService(db, userId);
       return service.evaluateAndFinalizeRun({
-        run: { id: runId, updatedAt: run.updatedAt },
+        run: { id: runId, metrics: run.metrics, startedAt: run.startedAt },
         runTopics,
       });
     });

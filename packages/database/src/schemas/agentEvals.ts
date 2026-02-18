@@ -20,10 +20,30 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { idGenerator } from '../utils/idGenerator';
-import { createdAt, timestamps } from './_helpers';
+import { createdAt, timestamps, timestamptz } from './_helpers';
 import { agents } from './agent';
 import { topics } from './topic';
 import { users } from './user';
+
+const evalModes = [
+  'equals',
+  'contains',
+  'regex',
+  'starts-with',
+  'ends-with',
+  'any-of',
+  'numeric',
+  'extract-match',
+  'json-schema',
+  'javascript',
+  'python',
+  'llm-rubric',
+  'factuality',
+  'answer-relevance',
+  'similar',
+  'levenshtein',
+  'rubric',
+] as const;
 
 // ============================================
 // 1. agent_eval_benchmarks（评测基准）
@@ -79,27 +99,7 @@ export const agentEvalDatasets = pgTable(
     name: text('name').notNull(),
     description: text('description'),
 
-    evalMode: text('eval_mode', {
-      enum: [
-        'equals',
-        'contains',
-        'regex',
-        'starts-with',
-        'ends-with',
-        'any-of',
-        'numeric',
-        'extract-match',
-        'json-schema',
-        'javascript',
-        'python',
-        'llm-rubric',
-        'factuality',
-        'answer-relevance',
-        'similar',
-        'levenshtein',
-        'rubric',
-      ],
-    }),
+    evalMode: text('eval_mode', { enum: evalModes }),
     evalConfig: jsonb('eval_config').$type<EvalConfig>(),
 
     metadata: jsonb('metadata').$type<Record<string, unknown>>(),
@@ -132,27 +132,7 @@ export const agentEvalTestCases = pgTable(
 
     content: jsonb('content').$type<EvalTestCaseContent>().notNull(),
 
-    evalMode: text('eval_mode', {
-      enum: [
-        'equals',
-        'contains',
-        'regex',
-        'starts-with',
-        'ends-with',
-        'any-of',
-        'numeric',
-        'extract-match',
-        'json-schema',
-        'javascript',
-        'python',
-        'llm-rubric',
-        'factuality',
-        'answer-relevance',
-        'similar',
-        'levenshtein',
-        'rubric',
-      ],
-    }),
+    evalMode: text('eval_mode', { enum: evalModes }),
     evalConfig: jsonb('eval_config').$type<EvalConfig>(),
 
     metadata: jsonb('metadata').$type<EvalTestCaseMetadata>(),
@@ -201,6 +181,8 @@ export const agentEvalRuns = pgTable(
     config: jsonb('config').$type<EvalRunConfig>(),
 
     metrics: jsonb('metrics').$type<EvalRunMetrics>(),
+
+    startedAt: timestamptz('started_at'),
 
     ...timestamps,
   },
