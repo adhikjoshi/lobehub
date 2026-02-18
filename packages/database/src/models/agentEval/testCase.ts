@@ -20,11 +20,11 @@ export class AgentEvalTestCaseModel {
 
     if (finalParams.sortOrder === undefined || finalParams.sortOrder === null) {
       const [maxResult] = await this.db
-        .select({ max: sql<number>`COALESCE(MAX(${agentEvalTestCases.sortOrder}), -1)` })
+        .select({ max: sql<number>`COALESCE(MAX(${agentEvalTestCases.sortOrder}), 0)` })
         .from(agentEvalTestCases)
         .where(eq(agentEvalTestCases.datasetId, finalParams.datasetId));
 
-      finalParams = { ...finalParams, sortOrder: (maxResult?.max ?? -1) + 1 };
+      finalParams = { ...finalParams, sortOrder: (maxResult?.max ?? 0) + 1 };
     }
 
     const [result] = await this.db.insert(agentEvalTestCases).values(finalParams).returning();

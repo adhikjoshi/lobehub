@@ -100,6 +100,63 @@ describe('AgentEvalTestCaseModel', () => {
       expect(result.content.input).toBe('Minimal test');
       expect(result.content.expected).toBeUndefined();
     });
+
+    it('should auto-assign sortOrder starting from 1 when not provided', async () => {
+      const r1 = await testCaseModel.create({ datasetId, content: { input: 'Q1' } });
+      const r2 = await testCaseModel.create({ datasetId, content: { input: 'Q2' } });
+      const r3 = await testCaseModel.create({ datasetId, content: { input: 'Q3' } });
+
+      expect(r1.sortOrder).toBe(1);
+      expect(r2.sortOrder).toBe(2);
+      expect(r3.sortOrder).toBe(3);
+    });
+
+    it('should continue sortOrder from existing max when auto-assigning', async () => {
+      await testCaseModel.create({ datasetId, content: { input: 'Q1' }, sortOrder: 5 });
+
+      const r2 = await testCaseModel.create({ datasetId, content: { input: 'Q2' } });
+
+      expect(r2.sortOrder).toBe(6);
+    });
+
+    it('should continue sortOrder after gaps (e.g. 1, 3, 10 → next is 11)', async () => {
+      await testCaseModel.create({ datasetId, content: { input: 'Q1' }, sortOrder: 1 });
+      await testCaseModel.create({ datasetId, content: { input: 'Q2' }, sortOrder: 3 });
+      await testCaseModel.create({ datasetId, content: { input: 'Q3' }, sortOrder: 10 });
+
+      const r4 = await testCaseModel.create({ datasetId, content: { input: 'Q4' } });
+
+      expect(r4.sortOrder).toBe(11);
+    });
+
+    it('should continue sortOrder after middle items deleted', async () => {
+      const r1 = await testCaseModel.create({ datasetId, content: { input: 'Q1' } });
+      const r2 = await testCaseModel.create({ datasetId, content: { input: 'Q2' } });
+      await testCaseModel.create({ datasetId, content: { input: 'Q3' } });
+
+      // Delete middle item
+      await testCaseModel.delete(r2.id);
+
+      // New item should still be max+1 = 4, not fill the gap
+      const r4 = await testCaseModel.create({ datasetId, content: { input: 'Q4' } });
+      expect(r4.sortOrder).toBe(4);
+    });
+
+    it('should mix explicit and auto sortOrder correctly', async () => {
+      const r1 = await testCaseModel.create({ datasetId, content: { input: 'Q1' }, sortOrder: 3 });
+      const r2 = await testCaseModel.create({ datasetId, content: { input: 'Q2' } }); // auto: 4
+      const r3 = await testCaseModel.create({
+        datasetId,
+        content: { input: 'Q3' },
+        sortOrder: 100,
+      });
+      const r4 = await testCaseModel.create({ datasetId, content: { input: 'Q4' } }); // auto: 101
+
+      expect(r1.sortOrder).toBe(3);
+      expect(r2.sortOrder).toBe(4);
+      expect(r3.sortOrder).toBe(100);
+      expect(r4.sortOrder).toBe(101);
+    });
   });
 
   describe('batchCreate', () => {
@@ -131,10 +188,103 @@ describe('AgentEvalTestCaseModel', () => {
       expect(results[2].metadata).toEqual({ reviewed: true });
     });
 
-    it('should create empty array when no cases provided', async () => {
-      // Skip empty array test - Drizzle requires at least one value
-      // Drizzle.insert().values([]) would throw "values() must be called with at least one value"
-      expect(true).toBe(true); // Placeholder to pass test
+    it('should auto-inject userId from model', async () => {
+      const results = await testCaseModel.batchCreate([
+        { datasetId, content: { input: 'Q1' }, sortOrder: 1 },
+      ]);
+
+      expect(results[0].userId).toBe(userId);
+    });
+
+    it('should handle second batch import after first batch (simulating CSV import)', async () => {
+      // First import: 3 items
+      const batch1 = await testCaseModel.batchCreate([
+        { datasetId, content: { input: 'Q1' }, sortOrder: 1 },
+        { datasetId, content: { input: 'Q2' }, sortOrder: 2 },
+        { datasetId, content: { input: 'Q3' }, sortOrder: 3 },
+      ]);
+      expect(batch1).toHaveLength(3);
+
+      // Simulate how the router computes sortOrder for second import:
+      // existingCount=3, so new items get 3+0+1=4, 3+1+1=5, 3+2+1=6
+      const existingCount = await testCaseModel.countByDatasetId(datasetId);
+      expect(existingCount).toBe(3);
+
+      const batch2 = await testCaseModel.batchCreate([
+        { datasetId, content: { input: 'Q4' }, sortOrder: existingCount + 1 },
+        { datasetId, content: { input: 'Q5' }, sortOrder: existingCount + 2 },
+      ]);
+
+      expect(batch2[0].sortOrder).toBe(4);
+      expect(batch2[1].sortOrder).toBe(5);
+
+      // Verify total order via findByDatasetId
+      const all = await testCaseModel.findByDatasetId(datasetId);
+      expect(all).toHaveLength(5);
+      expect(all.map((r) => r.sortOrder)).toEqual([1, 2, 3, 4, 5]);
+      expect(all.map((r) => r.content.input)).toEqual(['Q1', 'Q2', 'Q3', 'Q4', 'Q5']);
+    });
+
+    it('should handle batch import after single creates', async () => {
+      // Create via single create (auto sortOrder)
+      await testCaseModel.create({ datasetId, content: { input: 'Q1' } }); // sortOrder=1
+      await testCaseModel.create({ datasetId, content: { input: 'Q2' } }); // sortOrder=2
+
+      // Now simulate CSV import
+      const existingCount = await testCaseModel.countByDatasetId(datasetId);
+      expect(existingCount).toBe(2);
+
+      const batch = await testCaseModel.batchCreate([
+        { datasetId, content: { input: 'Q3' }, sortOrder: existingCount + 1 },
+        { datasetId, content: { input: 'Q4' }, sortOrder: existingCount + 2 },
+        { datasetId, content: { input: 'Q5' }, sortOrder: existingCount + 3 },
+      ]);
+
+      const all = await testCaseModel.findByDatasetId(datasetId);
+      expect(all).toHaveLength(5);
+      expect(all.map((r) => r.sortOrder)).toEqual([1, 2, 3, 4, 5]);
+    });
+
+    it('should handle batch import after deleting some items', async () => {
+      // Create 5 items
+      const batch1 = await testCaseModel.batchCreate([
+        { datasetId, content: { input: 'Q1' }, sortOrder: 1 },
+        { datasetId, content: { input: 'Q2' }, sortOrder: 2 },
+        { datasetId, content: { input: 'Q3' }, sortOrder: 3 },
+        { datasetId, content: { input: 'Q4' }, sortOrder: 4 },
+        { datasetId, content: { input: 'Q5' }, sortOrder: 5 },
+      ]);
+
+      // Delete Q2 and Q4 — remaining: Q1(1), Q3(3), Q5(5)
+      await testCaseModel.delete(batch1[1].id);
+      await testCaseModel.delete(batch1[3].id);
+
+      // Import new items — existingCount=3, so sortOrder starts at 4
+      const existingCount = await testCaseModel.countByDatasetId(datasetId);
+      expect(existingCount).toBe(3);
+
+      const batch2 = await testCaseModel.batchCreate([
+        { datasetId, content: { input: 'Q6' }, sortOrder: existingCount + 1 },
+        { datasetId, content: { input: 'Q7' }, sortOrder: existingCount + 2 },
+      ]);
+
+      expect(batch2[0].sortOrder).toBe(4);
+      expect(batch2[1].sortOrder).toBe(5);
+
+      // Verify total count and that new items are retrievable
+      const all = await testCaseModel.findByDatasetId(datasetId);
+      expect(all).toHaveLength(5);
+      // Sorted by sortOrder: Q1(1), Q3(3), Q6(4), then Q5(5) & Q7(5) share same sortOrder
+      expect(all[0].content.input).toBe('Q1');
+      expect(all[0].sortOrder).toBe(1);
+      expect(all[1].content.input).toBe('Q3');
+      expect(all[1].sortOrder).toBe(3);
+      expect(all[2].content.input).toBe('Q6');
+      expect(all[2].sortOrder).toBe(4);
+      // Q5 and Q7 both have sortOrder=5
+      expect(all[3].sortOrder).toBe(5);
+      expect(all[4].sortOrder).toBe(5);
+      expect(new Set([all[3].content.input, all[4].content.input])).toEqual(new Set(['Q5', 'Q7']));
     });
   });
 

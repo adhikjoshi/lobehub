@@ -341,6 +341,9 @@ export const agentEvalRouter = router({
 
       const { fieldMapping } = input;
 
+      // Get the current max sortOrder so new imports continue from there
+      const existingCount = await ctx.testCaseModel.countByDatasetId(input.datasetId);
+
       const testCases = parsed.rows.map((row, index) => {
         let expectedStr: string | undefined;
 
@@ -376,6 +379,15 @@ export const agentEvalRouter = router({
           }
         }
 
+        // Compute sortOrder: use CSV column value if mapped, otherwise auto-increment from 1
+        let sortOrder: number;
+        if (fieldMapping.sortOrder) {
+          const raw = Number(row[fieldMapping.sortOrder]);
+          sortOrder = Number.isFinite(raw) ? raw : existingCount + index + 1;
+        } else {
+          sortOrder = existingCount + index + 1;
+        }
+
         return {
           datasetId: input.datasetId,
           content: {
@@ -392,7 +404,7 @@ export const agentEvalRouter = router({
                 ]),
               )
             : {},
-          sortOrder: fieldMapping.sortOrder ? Number(row[fieldMapping.sortOrder]) || index : index,
+          sortOrder,
         };
       });
 
