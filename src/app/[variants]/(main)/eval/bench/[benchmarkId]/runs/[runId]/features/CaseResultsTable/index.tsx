@@ -1,10 +1,11 @@
 'use client';
 
 import { formatCost, formatShortenNumber } from '@lobechat/utils';
-import { Flexbox, Tag } from '@lobehub/ui';
+import { Flexbox, Icon, Tag } from '@lobehub/ui';
 import { Badge, Input, Select, Table, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { createStaticStyles } from 'antd-style';
+import { Footprints } from 'lucide-react';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -156,6 +157,33 @@ const CaseResultsTable = memo<CaseResultsTableProps>(({ results, benchmarkId, ru
       width: 100,
     },
     {
+      key: 'steps',
+      render: (_: any, record: any) => {
+        const steps = record.evalResult?.steps;
+        if (steps === undefined || steps === null) return '-';
+        const llmCalls = record.evalResult?.llmCalls;
+        const toolCalls = record.evalResult?.toolCalls;
+        const hasDetail = llmCalls !== undefined || toolCalls !== undefined;
+        return (
+          <Flexbox gap={2}>
+            <Flexbox horizontal align="center" gap={4}>
+              <Icon icon={Footprints} size={12} style={{ opacity: 0.5 }} />
+              <span className={styles.monoCell}>{steps}</span>
+            </Flexbox>
+            {hasDetail && (
+              <span className={styles.durationSub}>
+                {llmCalls ?? 0} llm / {toolCalls ?? 0} tool
+              </span>
+            )}
+          </Flexbox>
+        );
+      },
+      sortDirections: ['descend', 'ascend'] as const,
+      sorter: (a: any, b: any) => (a.evalResult?.steps ?? 0) - (b.evalResult?.steps ?? 0),
+      title: t('table.columns.steps'),
+      width: 120,
+    },
+    {
       key: 'duration',
       render: (_: any, record: any) => {
         const duration = record.evalResult?.duration;
@@ -167,6 +195,8 @@ const CaseResultsTable = memo<CaseResultsTableProps>(({ results, benchmarkId, ru
         }
         return '-';
       },
+      sortDirections: ['descend', 'ascend'] as const,
+      sorter: (a: any, b: any) => (a.evalResult?.duration ?? 0) - (b.evalResult?.duration ?? 0),
       title: t('table.columns.duration'),
       width: 100,
     },
@@ -187,6 +217,8 @@ const CaseResultsTable = memo<CaseResultsTableProps>(({ results, benchmarkId, ru
           </Flexbox>
         );
       },
+      sortDirections: ['descend', 'ascend'] as const,
+      sorter: (a: any, b: any) => (a.evalResult?.cost ?? 0) - (b.evalResult?.cost ?? 0),
       title: t('table.columns.cost'),
       width: 120,
     },

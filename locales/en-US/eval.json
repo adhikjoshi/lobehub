@@ -255,6 +255,7 @@
   "table.columns.input": "Input",
   "table.columns.score": "Score",
   "table.columns.status": "Status",
+  "table.columns.steps": "Steps",
   "table.columns.tags": "Tags",
   "table.columns.tokens": "Tokens",
   "table.filter.all": "All",

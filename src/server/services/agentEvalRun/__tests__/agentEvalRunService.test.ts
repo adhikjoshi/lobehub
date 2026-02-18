@@ -216,7 +216,9 @@ describe('AgentEvalRunService', () => {
           completionReason: 'stop',
           cost: 0.05,
           duration: 3000,
+          llmCalls: 3,
           steps: 2,
+          toolCalls: 5,
           totalTokens: 150,
         },
         testCaseId: testCase.id,
@@ -232,7 +234,9 @@ describe('AgentEvalRunService', () => {
         completionReason: 'stop',
         cost: 0.05,
         duration: 3000,
+        llmCalls: 3,
         steps: 2,
+        toolCalls: 5,
         totalTokens: 150,
       });
 
@@ -252,6 +256,64 @@ describe('AgentEvalRunService', () => {
         totalDuration: 3000,
         totalTokens: 150,
       });
+    });
+
+    it('should persist toolCalls and llmCalls in evalResult', async () => {
+      const { run, testCase } = await setupEvalChain({
+        assistantOutput: '42',
+        datasetEvalMode: 'contains',
+        expected: '42',
+        totalCases: 1,
+      });
+
+      const service = new AgentEvalRunService(serverDB, userId);
+      await service.recordTrajectoryCompletion({
+        runId: run.id,
+        telemetry: {
+          completionReason: 'stop',
+          duration: 1000,
+          llmCalls: 7,
+          steps: 10,
+          toolCalls: 12,
+        },
+        testCaseId: testCase.id,
+      });
+
+      const runTopicModel = new AgentEvalRunTopicModel(serverDB, userId);
+      const runTopic = await runTopicModel.findByRunAndTestCase(run.id, testCase.id);
+
+      expect(runTopic?.evalResult?.steps).toBe(10);
+      expect(runTopic?.evalResult?.toolCalls).toBe(12);
+      expect(runTopic?.evalResult?.llmCalls).toBe(7);
+    });
+
+    it('should persist toolCalls and llmCalls even on error status', async () => {
+      const { run, testCase } = await setupEvalChain({
+        assistantOutput: null,
+        totalCases: 1,
+      });
+
+      const service = new AgentEvalRunService(serverDB, userId);
+      await service.recordTrajectoryCompletion({
+        runId: run.id,
+        status: 'error',
+        telemetry: {
+          completionReason: 'error',
+          duration: 500,
+          llmCalls: 2,
+          steps: 3,
+          toolCalls: 4,
+        },
+        testCaseId: testCase.id,
+      });
+
+      const runTopicModel = new AgentEvalRunTopicModel(serverDB, userId);
+      const runTopic = await runTopicModel.findByRunAndTestCase(run.id, testCase.id);
+
+      expect(runTopic?.status).toBe('error');
+      expect(runTopic?.evalResult?.steps).toBe(3);
+      expect(runTopic?.evalResult?.toolCalls).toBe(4);
+      expect(runTopic?.evalResult?.llmCalls).toBe(2);
     });
 
     it('should return allDone=true when all cases complete', async () => {

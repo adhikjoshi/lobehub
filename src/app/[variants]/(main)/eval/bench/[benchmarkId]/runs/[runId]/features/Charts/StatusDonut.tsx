@@ -23,7 +23,7 @@ const StatusDonut = memo<StatusDonutProps>(({ passedCases, failedCases, errorCas
 
   const colors = [
     theme.colorSuccess,
-    theme.colorError,
+    theme.colorFill,
     ...(errorCases > 0 ? [theme.colorWarning] : []),
   ];
 

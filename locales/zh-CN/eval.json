@@ -255,6 +255,7 @@
   "table.columns.input": "输入",
   "table.columns.score": "评分",
   "table.columns.status": "状态",
+  "table.columns.steps": "步数",
   "table.columns.tags": "标签",
   "table.columns.tokens": "Tokens",
   "table.filter.all": "全部",

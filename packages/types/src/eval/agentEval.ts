@@ -137,8 +137,10 @@ export interface EvalRunTopicResult {
   duration?: number;
   error?: string;
   extractedAnswer?: string;
+  llmCalls?: number;
   rubricScores: EvalRubricScore[];
   steps?: number;
+  toolCalls?: number;
   totalTokens?: number;
 }
 

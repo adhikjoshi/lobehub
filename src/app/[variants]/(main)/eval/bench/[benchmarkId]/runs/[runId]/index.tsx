@@ -63,7 +63,13 @@ const RunDetail = memo(() => {
           }
         >
           <StatsCards metrics={runDetail.metrics ?? undefined} />
-          {hasResults && <BenchmarkCharts results={runResults.results} />}
+          {hasResults && (
+            <BenchmarkCharts
+              benchmarkId={benchmarkId!}
+              results={runResults.results}
+              runId={runId!}
+            />
+          )}
         </Card>
       )}
 

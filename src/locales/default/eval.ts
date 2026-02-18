@@ -272,6 +272,7 @@ export default {
   'table.columns.expected': 'Expected Answer',
   'table.columns.input': 'Input',
   'table.columns.score': 'Score',
+  'table.columns.steps': 'Steps',
   'table.columns.tokens': 'Tokens',
   'table.columns.status': 'Status',
   'table.columns.tags': 'Tags',

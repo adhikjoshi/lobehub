@@ -149,7 +149,9 @@ export class AgentEvalRunService {
       cost?: number;
       duration?: number;
       errorMessage?: string;
+      llmCalls?: number;
       steps?: number;
+      toolCalls?: number;
       totalTokens?: number;
     };
     testCaseId: string;
@@ -165,8 +167,10 @@ export class AgentEvalRunService {
         completionReason: telemetry.completionReason,
         cost: telemetry.cost,
         duration: telemetry.duration,
+        llmCalls: telemetry.llmCalls,
         rubricScores: runTopic.evalResult?.rubricScores ?? [],
         steps: telemetry.steps,
+        toolCalls: telemetry.toolCalls,
         totalTokens: telemetry.totalTokens,
       };
 

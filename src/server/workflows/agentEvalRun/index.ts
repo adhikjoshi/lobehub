@@ -53,12 +53,14 @@ export interface OnTrajectoryCompletePayload {
   cost?: number;
   duration?: number;
   errorMessage?: string;
+  llmCalls?: number;
   operationId: string;
   reason: string;
   runId: string;
   status: string;
   steps?: number;
   testCaseId: string;
+  toolCalls?: number;
   totalTokens?: number;
   userId: string;
 }
